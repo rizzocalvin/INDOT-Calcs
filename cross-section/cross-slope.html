@@ -98,17 +98,18 @@
       else { lanes = [{ s: base, dir: -1 }, { s: base, dir: -1 }, { s: base, dir: 1 }, { s: base, dir: 1 }]; notes.push("Crowned at the one-way roadway centerline (two lanes each side)."); }
     } else if (type === "dadd") {
       // existing crown kept; assume existing 2-lane roadway sloped outward from median, lane(s) added outside
-      for (var i = 0; i < n; i++) lanes.push({ s: i >= 2 ? 3 : base, dir: 1 });
+      for (var i = 0; i < n; i++) lanes.push({ s: i >= 2 && base === 2 ? 3 : base, dir: 1 });
       notes.push("Existing crown kept; added lanes match the adjacent lane direction. Where three or more lanes slope the same direction, the third and fourth lanes are 3%.");
       notes.push("A lane added in the median instead slopes 2% toward the median (45-1.01(02) item 2.d).");
     } else {
-      for (var j = 0; j < n; j++) lanes.push({ s: (n >= 3 && j === n - 1) ? 3 : base, dir: 1 });
+      for (var j = 0; j < n; j++) lanes.push({ s: (n >= 3 && j === n - 1 && base === 2) ? 3 : base, dir: 1 });
       if (n === 2) notes.push("Increase the overlay depth by 3 in. at the inside edge to achieve a uniform 2% across both lanes.");
       if (n >= 3) notes.push("For three lanes sloped one direction, use 3% for the outside lane.");
     }
     var outsideLane = lanes[lanes.length - 1];
-    var sh = shoulder(edge, sw, ud, outsideLane.s);
     var auxS = aux ? outsideLane.s + 1 : null;
+    // the shoulder or curb offset is next to the auxiliary lane when there is one (45-1.02(05): match the adjacent lane)
+    var sh = shoulder(edge, sw, ud, aux ? auxS : outsideLane.s);
     var rows = lanes.map(function (l, i) {
       return ["Lane " + (i + 1) + (i === 0 ? " (median / crown side)" : i === lanes.length - 1 ? " (outside)" : ""), l.s.toFixed(1) + "% " + (l.dir > 0 ? "away from median" : "toward median"), "45-1.01(02)"];
     });
@@ -116,8 +117,8 @@
     rows.push(["Shoulder / edge", sh.text, sh.src, "gov"]);
     var out = U.kv(rows);
     notes.forEach(function (t) { out += U.msg("info", t); });
-    if (surf === "nsa") out += U.msg("info", "Non-State facility with aggregate surface: 6% cross slope (45-1.01(02)).");
-    if (aux && edge === "paved" && sw <= 4) out += U.msg("info", "A narrow shoulder next to the auxiliary lane matches the auxiliary-lane slope.");
+    if (surf === "nsa") out += U.msg("info", "Non-State facility with aggregate surface: 6% cross slope (45-1.01(02))." + ((type === "dadd" || type === "exist") && n >= 3 ? " The 3% rule for a third or fourth lane sloped one direction is written for the 2% State-highway slope; it would flatten a 6% aggregate lane, so all lanes are shown at 6%." : ""));
+    if (aux && (edge === "curb" || (edge === "paved" && sw > 0 && (sw <= 4 || ud)))) out += U.msg("info", "The " + (edge === "curb" ? "curb offset" : "shoulder") + " is next to the auxiliary lane, so " + (edge === "curb" || sw <= 4 ? "it matches" : "its first 2 ft match") + " the auxiliary-lane slope (" + auxS.toFixed(1) + "%), not the through-lane slope (45-1.02(05)).");
     U.$("results").innerHTML = out;
     steps(type, n, surf, base, lanes, aux, auxS, outsideLane, edge, sw, ud, sh);
     draw(lanes, w, aux ? { s: auxS } : null, sh, sw, edge);
@@ -150,14 +151,15 @@
         note: "Adjacent lane = lane " + lanes.length + " (outside)." });
     }
     W.section("Shoulder / outside edge");
+    var adjS = aux ? auxS : outsideLane.s, adjTxt = aux ? "auxiliary lane" : "adjacent lane";
     var edgeIn = E.inp(selTxt("edge"), "edge"), ref = sh.src;
-    if (edge === "curb") W.lookup({ title: "Curb offset slope", ref: ref, gov: true, html: E.row(edgeIn, E.t("(paved): same slope as the adjacent lane,"), E.val(outsideLane.s, 1), E.unit("%")), result: E.out(sh.text) });
+    if (edge === "curb") W.lookup({ title: "Curb offset slope", ref: ref, gov: true, html: E.row(edgeIn, E.t("(paved): same slope as the " + adjTxt + ","), E.val(adjS, 1), E.unit("%")), result: E.out(sh.text) });
     else if (edge === "agg" || edge === "earth") W.lookup({ title: "Shoulder slope", ref: ref, gov: true, html: edgeIn, result: E.out(sh.text), note: "The diagram draws the midpoint of the range (" + sh.parts[0][1] + "%)." });
-    else if (sw <= 4) W.lookup({ title: "Paved shoulder 4 ft or narrower", ref: ref, gov: true, html: E.row(E.t("paved width"), E.inp(sw, "sw"), E.unit("ft"), "≤", 4, E.unit("ft"), E.t(": match the adjacent lane,"), E.val(outsideLane.s, 1), E.unit("%")), result: E.out(sh.text) });
+    else if (sw <= 4) W.lookup({ title: "Paved shoulder 4 ft or narrower", ref: ref, gov: true, html: E.row(E.t("paved width"), E.inp(sw, "sw"), E.unit("ft"), "≤", 4, E.unit("ft"), E.t(": match the " + adjTxt + ","), E.val(adjS, 1), E.unit("%")), result: E.out(sh.text) });
     else if (ud) {
       W.lookup({ title: "Paved shoulder wider than 4 ft, with underdrains", ref: ref, gov: true, html: E.row(E.t("paved width"), E.inp(sw, "sw"), E.unit("ft"), ">", 4, E.unit("ft"), ",", E.inp(selTxt("ud"), "ud")), result: E.out(sh.text) });
       W.eq({ title: "Width of the 4% part", ref: ref, lhs: E.t("4% width"), sym: E.row(E.t("shoulder width"), "−", E.c(2)), sub: E.row(E.inp(sw, "sw"), "−", E.c(2)), result: E.out(sw - 2, 1, "ft"),
-        note: "The first 2 ft next to the travel lane are at the lane slope (" + outsideLane.s.toFixed(1) + "%)." });
+        note: "The first 2 ft next to the " + adjTxt + " are at its slope (" + adjS.toFixed(1) + "%)." });
     } else W.lookup({ title: "Paved shoulder wider than 4 ft, without underdrains", ref: ref, gov: true, html: E.row(E.t("paved width"), E.inp(sw, "sw"), E.unit("ft"), ">", 4, E.unit("ft"), ",", E.inp(selTxt("ud"), "ud")), result: E.out(sh.text) });
     W.end();
   }
@@ -166,7 +168,7 @@
     if (edge === "curb") return { text: "Curb offset: " + laneS.toFixed(1) + "% (same as adjacent lane)", src: "45-1.02(05) item 2", parts: [[sw, laneS]] };
     if (edge === "agg") return { text: "Aggregate: 4% to 6%", src: "45-1.02(05) item 3", parts: [[sw, 5]] };
     if (edge === "earth") return { text: "Earth: 6% to 8%", src: "45-1.02(05) item 4", parts: [[sw, 7]] };
-    if (sw <= 4) return { text: laneS.toFixed(1) + "% (paved ≤ 4 ft: match travel lane)", src: ud ? "Figure 45-1A(1)" : "Figure 45-1A(2)", parts: [[sw, laneS]] };
+    if (sw <= 4) return { text: laneS.toFixed(1) + "% (paved ≤ 4 ft: match adjacent lane)", src: ud ? "Figure 45-1A(1)" : "Figure 45-1A(2)", parts: [[sw, laneS]] };
     if (ud) return { text: laneS.toFixed(1) + "% for first 2 ft, then 4%", src: "Figure 45-1A(1), with underdrains", parts: [[2, laneS], [sw - 2, 4]] };
     return { text: "4%", src: "Figure 45-1A(2), without underdrains", parts: [[sw, 4]] };
   }

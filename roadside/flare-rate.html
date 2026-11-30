@@ -71,8 +71,8 @@
       ["Shy-line offset, Ls", U.fmt(Ls, 2) + " ft", "Figure 49-4E"],
       ["Max. flare inside shy line (all barriers)", fr.inside + ":1", "Figure 49-4F"],
       ["Max. flare outside shy line, " + (bt === "cb" ? "concrete barrier" : "guardrail"), outRate + ":1", "Figure 49-4F"],
-      ["Lateral change inside shy line", U.fmt(inPart, 2) + " ft × " + fr.inside, U.fmt(inPart * fr.inside, 1) + " ft"],
-      ["Lateral change outside shy line", U.fmt(outPart, 2) + " ft × " + outRate, U.fmt(outPart * outRate, 1) + " ft"],
+      ["Flare length inside shy line", U.fmt(inPart * fr.inside, 1) + " ft", "Lateral change " + U.fmt(inPart, 2) + " ft × " + fr.inside],
+      ["Flare length outside shy line", U.fmt(outPart * outRate, 1) + " ft", "Lateral change " + U.fmt(outPart, 2) + " ft × " + outRate],
       ["Minimum flare length", U.fmt(Lmin, 1) + " ft", "", "gov"]
     ];
     out += U.kv(rows);

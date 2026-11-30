@@ -171,12 +171,19 @@
     }
     var out = U.kv(rows.map(function (r) { return [r[0] + (r[2] ? '<div class="src">' + r[2] + "</div>" : ""), r[1]]; }));
     msgs.forEach(function (m) { out += m; });
-    var steep = Math.min(isFinite(s1) ? s1 : 99, isFinite(s2) ? s2 : 99);
+    // a curbed cut (Figure 45-3D) has a shelf and a backslope only; the foreslope input does not apply
+    var noFore = sec === "cut" && curb;
+    var steep = Math.min(isFinite(s1) && !noFore ? s1 : 99, isFinite(s2) ? s2 : 99);
     W.section("2:1 slope policy (45-3.03)");
-    if (steep === 99) W.text("No slopes entered.");
-    else {
+    if (steep === 99) W.text(noFore ? "No backslope entered. (A curbed cut has no foreslope in Figure 45-3D, so the foreslope input is not used.)" : "No slopes entered.");
+    else if (noFore) {
+      W.lookup({ title: "Slope checked", ref: "Figure 45-3D", html: E.row(E.t("curbed cut: shelf and backslope only, so the backslope"), "s_2", "=", E.inp(s2, "s2"), E.t(":1")), result: E.row(E.out(steep), E.t(":1")),
+        note: "The foreslope input is not used for a curbed cut." });
+    } else {
       W.eq({ title: "Steepest proposed slope", lhs: E.t("steepest"), sym: E.fn("min", E.row("s_1", ",", "s_2")),
         sub: E.fn("min", E.row(isFinite(s1) ? E.inp(s1, "s1") : E.t("blank"), ",", isFinite(s2) ? E.inp(s2, "s2") : E.t("blank"))), result: E.row(E.out(steep), E.t(":1")) });
+    }
+    if (steep !== 99) {
       W.check({ title: "Flatter than 2:1", ref: scope === "4r" ? "45-3.03(01)" : "45-3.03(02)", lhs: rat(E.val(steep)), op: ">", rhs: rat(E.c(2)), ok: !(steep <= 2 + 1e-9), yes: "OK",
         no: scope === "4r" ? "Level Two design exception" : "3R: try 3:1, then 2.5:1",
         note: steep <= 2 + 1e-9 ? (scope === "4r" ? "4R project: a 2:1 slope needs Level Two design-exception documentation at the grade-review stage." : "3R project: consider 3:1, then 2.5:1, before 2:1.") : "" });
@@ -191,7 +198,11 @@
     if (rock) out += U.msg("info", "Rock cut: use 3:1 rather than 2:1 unless good slope stability or sound rock has been verified; benching may be required (45-3.03(01), 45-3.02(02)).");
     if (scope === "3r") out += U.msg("info", "3R projects: Chapter 55 figures give the 3R side-slope criteria (check the Lane & Shoulder Widths page for the exact cell text) and Section 45-3.03(02) applies.");
     // recoverability
-    if (sec === "fill") {
+    if (sec === "fill" && !isFinite(s1)) {
+      out += U.msg("info", "Enter the slope within the clear zone to check whether it is recoverable (49-2.03(01)).");
+      W.section("Recoverability (Chapter 49)");
+      W.text("Enter the slope within the clear zone to check whether it is recoverable.");
+    } else if (sec === "fill") {
       var rec = s1 >= 4 ? "Recoverable (4:1 or flatter): may be slope-averaged within the clear zone." : "Non-recoverable (steeper than 4:1): not included in slope averaging.";
       out += U.msg(s1 >= 4 ? "pass" : "warn", "Slope within clear zone: " + rec);
       W.section("Recoverability (Chapter 49)");
@@ -210,7 +221,7 @@
         }
       }
     }
-    if (sec === "fill" && !(s1 < 4 && cz > sh && isFinite(cz) && isFinite(H))) {
+    if (sec === "fill" && isFinite(s1) && !(s1 < 4 && cz > sh && isFinite(cz) && isFinite(H))) {
       if (s1 < 4 && isFinite(cz) && isFinite(H)) W.check({ title: "Clear zone reaches the slope", lhs: E.row("CZ", "=", E.inp(cz, "cz"), E.unit("ft")), op: ">", rhs: E.row(E.t("shoulder"), E.inp(sh, "sh"), E.unit("ft")), ok: false, no: "No", note: "The clear zone ends on the shoulder, so no runout area is needed." });
       else if (s1 < 4) W.text("Enter H and the clear-zone width to size the clear runout area at the toe.");
     }
