@@ -114,6 +114,7 @@
       } else W.text("Enter the lane width dropped to calculate the lane-drop taper.");
       var r502s = C.taperRate(V2);
       if (r502s && r502s !== r[2]) W.text("Figure 46-7A uses " + r[2] + ":1 at " + V2 + " mph; Figure 502-2J uses " + r502s + ":1.");
+      if (isFinite(Ld)) out += U.stats([["Added lane: DE + taper", U.fmt(r[1] + Ld, 0), "ft"]]);
       out +="<h3 style='margin-top:14px'>Added through lane (Figure 46-7A)</h3>" + U.kv([
         ["Acceleration distance DE (minimum)", r[1] + " ft", "Stop to 6 mph below running speed"],
         ["Lane-drop taper rate", r[2] + ":1", "Figure 46-7A"],

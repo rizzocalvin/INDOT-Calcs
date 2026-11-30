@@ -167,7 +167,7 @@
       });
     });
     var out = "<p class='fn'><b>IDM Figure " + U.esc(f.id) + "</b>, " + U.esc(f.printedTitle || f.title) + (f.revision ? " (" + U.esc(f.revision) + ")" : "") + "<br>Column: " + U.esc(colLbl) + (spdLbl ? "<br>Alignment: " + U.esc(spdLbl) : "") + "</p>";
-    var rows = [];
+    var rows = [], tiles = [];
     // ---- calculation steps: figure and columns
     var dsSel = U.$("ds"), figSel = U.$("fig");
     W.section("IDM figure and column");
@@ -194,6 +194,7 @@
       var res = check(label, prop, c.num, c.text, r.controlling ? " · controlling criterion" : "", info);
       if (!res) return;
       rows.push(res);
+      if (info.plain) tiles.push([label + ", IDM min.", U.fmt(info.min, info.min % 1 ? 1 : 0) + " <small>ft" + (info.des !== info.min ? ", des. " + U.fmt(info.des, info.des % 1 ? 1 : 0) + " ft" : "") + "</small>", ""]);
       checked[key] = true;
       // ---- calculation steps: this width
       var isAl = tableOf(r) === "alignment";
@@ -254,6 +255,7 @@
           note: "Read only; no proposed value is checked against this row." });
       });
     }
+    if (tiles.length) out = U.stats(tiles) + out;
     U.$("results").innerHTML = out;
     W.end();
 

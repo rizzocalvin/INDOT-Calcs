@@ -115,7 +115,11 @@
     });
     if (aux) rows.push(["Auxiliary lane", auxS.toFixed(1) + "% away from median", "45-1.03: 1% greater than adjacent through lane"]);
     rows.push(["Shoulder / edge", sh.text, sh.src, "gov"]);
-    var out = U.kv(rows);
+    var laneSlopes = lanes.map(function (l) { return l.s.toFixed(1); }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    var tiles = [["Travel lanes", laneSlopes.join(" / "), "%"]];
+    if (aux) tiles.push(["Auxiliary lane", auxS.toFixed(1), "%"]);
+    tiles.push([edge === "curb" ? "Curb offset" : "Shoulder", '<span style="font-size:1rem">' + sh.text + "</span>", ""]);
+    var out = U.stats(tiles) + U.kv(rows);
     notes.forEach(function (t) { out += U.msg("info", t); });
     if (surf === "nsa") out += U.msg("info", "Non-State facility with aggregate surface: 6% cross slope (45-1.01(02))." + ((type === "dadd" || type === "exist") && n >= 3 ? " The 3% rule for a third or fourth lane sloped one direction is written for the 2% State-highway slope; it would flatten a 6% aggregate lane, so all lanes are shown at 6%." : ""));
     if (aux && (edge === "curb" || (edge === "paved" && sw > 0 && (sw <= 4 || ud)))) out += U.msg("info", "The " + (edge === "curb" ? "curb offset" : "shoulder") + " is next to the auxiliary lane, so " + (edge === "curb" || sw <= 4 ? "it matches" : "its first 2 ft match") + " the auxiliary-lane slope (" + auxS.toFixed(1) + "%), not the through-lane slope (45-1.02(05)).");

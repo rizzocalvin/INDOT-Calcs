@@ -118,10 +118,14 @@
     resCard.parentNode.insertBefore(col, resCard);
     col.appendChild(resCard);
     var s = document.createElement("section");
-    s.className = "card steps-card";
-    s.innerHTML = '<div class="steps-head"><h2>Calculation steps</h2>' +
-      '<span class="steps-key"><span class="mv-in">12</span> your input <span class="mv-res">5.0</span> earlier result or table value</span></div>' +
+    s.className = "card steps-card folded";
+    var inner = '<div class="steps-key"><span class="mv-in">12</span> your input <span class="mv-res">5.0</span> earlier result or table value</div>' +
       '<div id="steps" aria-live="off"></div>';
+    if (window.IDMUI && IDMUI.fold) {
+      var f = IDMUI.fold("steps", "<h2>Calculation steps</h2>", false, '<span class="fold-count" id="stepsCount"></span>');
+      f.body.innerHTML = inner;
+      s.appendChild(f.d);
+    } else s.innerHTML = "<h2>Calculation steps</h2>" + inner;
     col.appendChild(s);
     c = s.querySelector("#steps");
     c.addEventListener("click", function (e) {
@@ -212,6 +216,8 @@
     var c = card();
     if (!c) return;
     c.innerHTML = buf && buf.length ? buf.join("") : '<p class="st-text">' + (emptyMsg || "Enter the inputs to see the calculation.") + "</p>";
+    var cnt = document.getElementById("stepsCount");
+    if (cnt) cnt.textContent = n ? n + (n === 1 ? " step" : " steps") : "";
     if (focused) mark(focused, true);
     buf = null;
   };

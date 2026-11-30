@@ -116,25 +116,23 @@
       crumbs.innerHTML = '<a href="' + r + '/index.html">Home</a> / <a href="' + r + "/" + sec.id + '/index.html">' + sec.name + "</a> / " + esc(cfg.title);
       main.insertBefore(crumbs, main.firstChild);
       var lede = main.querySelector(".lede");
-      var chips = document.createElement("div");
-      chips.className = "refs";
       var src = (window.IDM && IDM.sources) ? IDM.sources.chapters : {};
-      chips.innerHTML = (cfg.chapters || []).map(function (c) {
-        var m = src[c] || {};
-        return '<span class="chip"><b>IDM Ch. ' + esc(c) + "</b> " + esc(m.title || "") + " &middot; " + esc(m.latest || "") + "</span>";
-      }).join("") + '<span class="chip">' + esc(IDM.sources ? "Edition: 2013 IDM with revisions" : "") + "</span>";
+      var bar = document.createElement("div");
+      bar.className = "srcbar";
+      bar.innerHTML = '<span class="src-chs">' + (cfg.chapters || []).map(function (c) {
+          var m = src[c] || {};
+          return '<span class="src-ch" title="' + esc(m.title || "") + '"><b>IDM Ch. ' + esc(c) + "</b> " + esc(m.latest || "") + "</span>";
+        }).join("") + "</span>" +
+        '<details class="src-verify"><summary>Verify before use</summary><div>This calculator applies values transcribed from the 2013 IDM chapters listed (with the revisions shown). Verify results against the current IDM and apply engineering judgment; it does not replace the design-exception process. Chapter titles and revision memos are listed at the bottom of the page.</div></details>' +
+        '<span class="src-tools no-print"><button class="btn btn-sm" type="button" id="printBtn" title="Print or save as PDF (all sections expanded)">Print</button>' +
+        '<button class="btn btn-sm" type="button" id="resetBtn" title="Reset all inputs to their defaults">Reset</button></span>';
       var after = lede || main.querySelector("h1");
-      after.parentNode.insertBefore(chips, after.nextSibling);
-      var v = document.createElement("div");
-      v.className = "verify";
-      v.innerHTML = "<b>Check results.</b> This calculator applies values transcribed from the IDM chapters cited above. Verify results against the current IDM and apply engineering judgment; it does not replace the design-exception process.";
-      chips.parentNode.insertBefore(v, chips.nextSibling);
-      var tb = document.createElement("div");
-      tb.className = "toolbar no-print";
-      tb.innerHTML = '<button class="btn" type="button" onclick="window.print()">Print / save PDF</button>' +
-        '<button class="btn" type="button" id="resetBtn">Reset inputs</button>';
-      v.parentNode.insertBefore(tb, v.nextSibling);
-      tb.querySelector("#resetBtn").addEventListener("click", function () { location.hash = ""; location.reload(); });
+      after.parentNode.insertBefore(bar, after.nextSibling);
+      bar.querySelector("#printBtn").addEventListener("click", function () { window.print(); });
+      bar.querySelector("#resetBtn").addEventListener("click", function () { location.hash = ""; location.reload(); });
+      // diagram and context cards fold away; results and steps fold inside their own cards
+      Array.prototype.forEach.call(main.querySelectorAll("section.card.diagram"), function (c, i) { UI.foldCard(c, "diagram-" + i, true); });
+      Array.prototype.forEach.call(main.querySelectorAll("section.card.context"), function (c, i) { UI.foldCard(c, "context-" + i, false); });
       var p = document.createElement("div");
       p.className = "print-only";
       p.innerHTML = "<p>Printed " + new Date().toLocaleString() + " from " + esc(location.href.split("#")[0]) + "</p>";
@@ -144,6 +142,117 @@
     if (window.IDMHelp) IDMHelp.attach();
     document.title = cfg.title + " | INDOT IDM Calculators";
   };
+
+  // ------------------------------------------------------------ folding sections
+  // Open/closed state is remembered per page in localStorage (a per-viewer convenience only).
+  function foldKey(k) { return "idm-fold:" + location.pathname.split("/").slice(-2).join("/") + ":" + k; }
+  UI.foldState = function (k, def) {
+    try { var v = localStorage.getItem(foldKey(k)); if (v === "1") return true; if (v === "0") return false; } catch (e) { /* storage unavailable */ }
+    return def;
+  };
+  // stores only a choice that differs from the default, so changing a default later still takes effect
+  UI.saveFold = function (k, open, def) {
+    try { if (open === def) localStorage.removeItem(foldKey(k)); else localStorage.setItem(foldKey(k), open ? "1" : "0"); } catch (e) { /* ignore */ }
+  };
+  /* Build <details class="fold"> with a summary and body; returns { d, body, summary } */
+  UI.fold = function (k, titleHtml, defOpen, extraHtml) {
+    var d = document.createElement("details");
+    d.className = "fold";
+    d.setAttribute("data-k", k);
+    var sm = document.createElement("summary");
+    sm.innerHTML = '<span class="fold-t">' + titleHtml + "</span>" + (extraHtml || "");
+    var body = document.createElement("div");
+    body.className = "fold-body";
+    d.appendChild(sm); d.appendChild(body);
+    d.open = UI.foldState(k, defOpen);
+    d.addEventListener("toggle", function () { if (!printing) UI.saveFold(k, d.open, defOpen); });
+    return { d: d, body: body, summary: sm };
+  };
+  /* Turn a card's <h2> into a fold summary and move the rest of the card into the body. */
+  UI.foldCard = function (card, k, defOpen) {
+    if (card.querySelector(":scope > details.fold")) return;
+    var h2 = card.querySelector(":scope > h2");
+    var f = UI.fold(k, h2 ? "<h2>" + h2.innerHTML + "</h2>" : "", defOpen);
+    if (h2) card.removeChild(h2);
+    while (card.firstChild) f.body.appendChild(card.firstChild);
+    card.appendChild(f.d);
+    card.classList.add("folded");
+  };
+
+  /*
+   * Results: keep the answers on top and fold the rest away.
+   * Summary = the stat tiles (or, if a page shows none, its governing rows),
+   * one overall status badge, and any fail or warning messages.
+   * Everything else (tables, sub-headings, info notes) goes into "Result details".
+   */
+  UI.foldResults = function () {
+    var res = UI.$("results");
+    if (!res || !res.firstChild) return;
+    var kids = Array.prototype.slice.call(res.children);
+    var bigs = kids.filter(function (n) { return n.classList.contains("big"); });
+    var alerts = kids.filter(function (n) { return n.classList.contains("msg") && (n.classList.contains("fail") || n.classList.contains("warn")); });
+    var passes = kids.filter(function (n) { return n.classList.contains("msg") && n.classList.contains("pass"); });
+    // count the individual checks (badges); fall back to messages when a page has no badges, so a summary message is not counted twice
+    var bFail = res.querySelectorAll(".badge.fail").length, mFail = alerts.filter(function (n) { return n.classList.contains("fail"); }).length;
+    var bWarn = res.querySelectorAll(".badge.warn").length, mWarn = alerts.filter(function (n) { return n.classList.contains("warn"); }).length;
+    var nFail = bFail || mFail, nWarn = bWarn || mWarn;
+    var nPass = res.querySelectorAll(".badge.pass").length + passes.length;
+
+    var sum = document.createElement("div");
+    sum.className = "res-sum";
+    var tiles = document.createElement("div");
+    tiles.className = "big";
+    bigs.forEach(function (b) { while (b.firstChild) tiles.appendChild(b.firstChild); b.parentNode.removeChild(b); });
+    if (!tiles.children.length) {
+      // no stat tiles on this page or branch: show its governing rows as tiles
+      Array.prototype.forEach.call(res.querySelectorAll("tr.gov"), function (tr) {
+        if (tr.cells.length < 2) return;
+        var lbl = tr.cells[0].cloneNode(true), src = lbl.querySelector(".src");
+        if (src) src.parentNode.removeChild(src);
+        var st = document.createElement("div");
+        st.className = "stat";
+        st.innerHTML = '<div class="lbl">' + lbl.innerHTML + '</div><div class="val val-sm">' + tr.cells[tr.cells.length - 1].innerHTML + "</div>";
+        tiles.appendChild(st);
+      });
+    }
+    var status = "";
+    if (nFail) status = '<span class="badge fail">' + nFail + (nFail === 1 ? " check not met" : " checks not met") + "</span>";
+    else if (nWarn) status = '<span class="badge warn">Check the notes</span>';
+    else if (nPass) status = '<span class="badge pass">All checks OK</span>';
+    if (status) { var sl = document.createElement("div"); sl.className = "res-status"; sl.innerHTML = status; sum.appendChild(sl); }
+    if (tiles.children.length) sum.appendChild(tiles);
+    else passes.forEach(function (n) { sum.appendChild(n); });
+    alerts.forEach(function (n) { sum.appendChild(n); });
+
+    var rest = Array.prototype.slice.call(res.childNodes).filter(function (n) { return n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim()); });
+    if (!sum.children.length) return; // nothing to summarise: leave the results as they are
+    res.innerHTML = "";
+    res.appendChild(sum);
+    if (rest.length) {
+      var rows = 0, notes = 0;
+      rest.forEach(function (n) {
+        if (n.nodeType !== 1) return;
+        rows += n.querySelectorAll ? n.querySelectorAll("table.kv tr").length - n.querySelectorAll("table.kv tr th").length : 0;
+        if (n.classList.contains("msg")) { notes++; n.classList.add("note"); }
+      });
+      var cnt = [rows ? rows + (rows === 1 ? " row" : " rows") : "", notes ? notes + (notes === 1 ? " note" : " notes") : ""].filter(Boolean).join(", ");
+      var f = UI.fold("results", "Result details", false, cnt ? '<span class="fold-count">' + cnt + "</span>" : "");
+      rest.forEach(function (n) { f.body.appendChild(n); });
+      res.appendChild(f.d);
+    }
+  };
+
+  // print and save-as-PDF show every section expanded, then restore
+  var printing = false, beforePrint = [];
+  window.addEventListener("beforeprint", function () {
+    printing = true;
+    beforePrint = Array.prototype.map.call(document.querySelectorAll("details.fold, details.src-verify"), function (d) { var o = d.open; d.open = true; return [d, o]; });
+  });
+  window.addEventListener("afterprint", function () {
+    beforePrint.forEach(function (x) { x[0].open = x[1]; });
+    beforePrint = [];
+    setTimeout(function () { printing = false; }, 0);
+  });
 
   UI.sectionIndex = function (id) {
     var sec = SECTIONS.filter(function (s) { return s.id === id; })[0];
@@ -189,7 +298,7 @@
       }
     });
     var run = function () {
-      try { fn(); } catch (err) {
+      try { fn(); UI.foldResults(); } catch (err) {
         var r = UI.$("results");
         if (r) r.innerHTML = '<div class="msg fail">Calculation error: ' + esc(err.message) + "</div>";
         if (window.IDMSteps && document.getElementById("steps")) IDMSteps.clear("Calculation error: " + esc(err.message));

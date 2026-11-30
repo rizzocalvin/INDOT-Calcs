@@ -24,6 +24,8 @@ A static website of roadway design calculators based on the INDOT **Indiana Desi
 | | `roadside/length-of-need.html` | Eqs. 49-4.1 to 49-4.4; LR and Ls, Fig. 49-4E; minimum lengths, Fig. 49-4E(1); deflections, Fig. 49-4A |
 | | `roadside/flare-rate.html` | Fig. 49-4F |
 
+Each page leads with the answer. Results show the key numbers and one overall status (all checks OK, check the notes, or how many checks are not met), plus any failures or warnings. The full results table, the calculation steps, the diagram and the IDM context fold open and closed, and each page remembers which you opened. The diagram starts open; the rest start closed. A slim line under the title lists the IDM chapters and revisions, with "Verify before use", Print and Reset. Printing expands every section.
+
 Each calculator page has:
 - inputs and results, with pass/fail or governing-value messages;
 - a context section (purpose, when it applies, assumptions, IDM section, figure and equation numbers);
@@ -73,6 +75,13 @@ alignment/ cross-section/ intersections/ roadside/   section index pages and cal
 tests/spot-checks.js       checks against IDM worked examples and tables
 tests/help-check.js        every input has a help entry; every sketch builds
 ```
+
+## Page layout (summary first)
+
+`js/common.js` does this for every page, so a page only needs to write its results as before:
+- `UI.page()` replaces the chapter chips, verification banner and toolbar with the slim source bar, and folds every `section.card.diagram` (open) and `section.card.context` (closed).
+- After each calculation, `UI.foldResults()` moves the `U.stats()` tiles (or, if a page has none, its `gov` rows), an overall status badge, and any `fail`/`warn` messages to the top, and puts everything else in "Result details". Give every page `U.stats()` tiles for its main answers.
+- Open and closed choices are kept in `localStorage` per page (only choices that differ from the default). `beforeprint` expands everything.
 
 ## Calculation steps
 

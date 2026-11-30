@@ -169,7 +169,12 @@
         rows.push(["Backslope " + rt(s2) + " (beyond the 4:1 segment where applicable)", judge(s2, bs[0]).badge, ""]);
       }
     }
-    var out = U.kv(rows.map(function (r) { return [r[0] + (r[2] ? '<div class="src">' + r[2] + "</div>" : ""), r[1]]; }));
+    var tiles = rows.map(function (r) {
+      var m = /^IDM criterion/.test(r[0]);
+      var parts = r[0].split(": ");
+      return m ? [r[0], '<span style="font-size:.95rem;font-weight:600">' + r[1] + "</span>", ""] : [parts[0], (parts[1] ? parts[1] + " " : "") + r[1], ""];
+    });
+    var out = (tiles.length ? U.stats(tiles) : "") + U.kv(rows.map(function (r) { return [r[0] + (r[2] ? '<div class="src">' + r[2] + "</div>" : ""), r[1]]; }));
     msgs.forEach(function (m) { out += m; });
     // a curbed cut (Figure 45-3D) has a shelf and a backslope only; the foreslope input does not apply
     var noFore = sec === "cut" && curb;

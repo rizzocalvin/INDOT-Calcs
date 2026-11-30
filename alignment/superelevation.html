@@ -181,7 +181,7 @@
     var tbl = C.runoffTableValue(Math.round(e * 10) / 10, V);
     var tblAdj = tbl !== null ? tbl * Math.max(12, w) / 12 * n1 * bw : null;
     out += "<h3 style='margin-top:14px'>Transition lengths</h3>";
-    out += U.stats([["Runoff, Lr", U.fmt(Lr, 0), "ft"], ["Tangent runout, TR", U.fmt(TR, 1), "ft"], ["Total transition", U.fmt(Lr + TR, 1), "ft"]]);
+    out += U.stats([["Design rate, e", e.toFixed(1), "%"], ["Runoff, Lr", U.fmt(Lr, 0), "ft"], ["Tangent runout, TR", U.fmt(TR, 1), "ft"], ["Total transition", U.fmt(Lr + TR, 1), "ft"]]);
     var axisTxt = { cl: "Centerline / roadway crown", "in": "Inside edge of traveled way", out: "Outside edge of traveled way" }[axis];
     var r2 = [
       ["Axis of rotation", axisTxt, axis === "cl" ? "305-4.03(01): typical for undivided highways" : "305-4.03(01): acceptable to meet field conditions (e.g., curb drainage, roadside development)"],
@@ -428,7 +428,7 @@
     var last = prof[prof.length - 1].ev;
     U.text(svg, X(dEnd) - 4, Yv(last.out) - 8, "Outside edge", { anchor: "end", size: 12, fill: "var(--accent)" });
     U.text(svg, X(dEnd) - 4, Yv(last["in"]) + 18, "Inside edge", { anchor: "end", size: 12, fill: "var(--warn)" });
-    U.text(svg, X(dEnd) - 4, Yv(last.cl) + (Math.abs(last.cl - last.out) < 0.15 ? 18 : -8), "Centerline", { anchor: "end", size: 12 });
+    if (p.axis !== "cl") U.text(svg, X(dEnd) - 4, Yv(last.cl) + (Math.abs(last.cl - last.out) < 0.15 ? 18 : -8), "Centerline", { anchor: "end", size: 12 });
     U.text(svg, 8, Yv(prof[0].ev.out) + 4, U.fmt(prof[0].ev.out, 2) + " ft", { size: 10 });
     [[dTR, "NC"], [dRun, "0%"], [dRC, "RC"], [dPC, "PC"], [dFull, "Full e"]].forEach(function (k) {
       U.line(svg, X(k[0]), 40, X(k[0]), H - 60, k[1] === "PC" ? "var(--ink)" : "var(--ink-3)", k[1] === "PC" ? 1.5 : 1, "4 4");
