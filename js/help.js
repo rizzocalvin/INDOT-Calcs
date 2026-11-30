@@ -34,7 +34,8 @@
     ["xsec", "Cross section"],
     ["widening", "Curve widening"],
     ["intersection", "Intersections and turn lanes"],
-    ["roadside", "Roadside safety"]
+    ["roadside", "Roadside safety"],
+    ["mot", "Maintenance of traffic"]
   ];
 
   H.define = function (key, def) {

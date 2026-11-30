@@ -94,6 +94,16 @@ IDM.sources = {
       ],
       latest: "Apr. 2026 (Design Memos 26-10/26-11); Figure 502-2J Rev. Aug. 2018",
       pdfDate: "not embedded in PDF"
+    },
+    "503": {
+      title: "Maintenance of Traffic Design",
+      revisions: [
+        ["19-12", "Oct. 2019"], ["20-12", "Aug. 2020"], ["20-24", "Nov. 2020"], ["21-10", "Apr. 2021"], ["23-04", "May 2023"],
+        ["25-03", "Jan. 2025"], ["26-09", "Apr. 2026"], ["26-14", "Jun. 2026"]
+      ],
+      latest: "Jun. 2026 (Design Memo 26-14)",
+      pdfDate: "2026-06-04",
+      note: "Where Chapter 503 points to the Indiana MUTCD (2025, 11th Edition, Part 6), the MOT pages use its Tables 6B-2 to 6B-4."
     }
   }
 };

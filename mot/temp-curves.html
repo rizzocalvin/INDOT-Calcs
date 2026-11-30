@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temporary Roadway Curves</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-root="..">
+<main class="wrap">
+  <h1>Temporary Roadway Curves</h1>
+  <p class="lede">Minimum radius for normal crown and superelevated sections and the superelevation rate for a proposed radius (Figure 503-3B, 503-3.04(05)), and the sag vertical curve K value and length (Figure 503-3D, 503-3.04(06)), for runarounds, crossovers and other temporary roads.</p>
+
+  <div class="calc-grid">
+    <section class="card inputs">
+      <h2>Inputs</h2>
+      <fieldset><legend>Horizontal curve (Figure 503-3B)</legend>
+        <div class="field"><label for="Vcz">Construction-zone design speed</label><select id="Vcz"></select></div>
+        <div class="field"><label for="R">Proposed radius (ft)<small>Optional</small></label><input id="R" type="number" step="10" min="0" placeholder="optional"></div>
+      </fieldset>
+      <fieldset><legend>Sag vertical curve (Figure 503-3D)</legend>
+        <div class="field"><label for="A">Algebraic difference in grades, A (%)<small>Optional</small></label><input id="A" type="number" step="0.1" min="0" placeholder="optional"></div>
+        <div class="field"><label for="Lp">Proposed sag curve length (ft)<small>Optional</small></label><input id="Lp" type="number" step="10" min="0" placeholder="optional"></div>
+      </fieldset>
+    </section>
+    <section class="card">
+      <h2>Results</h2>
+      <div id="results"></div>
+    </section>
+  </div>
+
+  <section class="card diagram">
+    <h2>Diagram: horizontal curve and cross slope</h2>
+    <svg id="dia" aria-label="Plan of a temporary curve with normal crown and superelevated cross sections"></svg>
+    <div class="cap">Plan of the curve (not to scale) with the two section types of Figure 503-3B. The section that applies to the proposed radius is outlined; cross slopes are exaggerated.</div>
+  </section>
+
+  <section class="card diagram">
+    <h2>Diagram: sag vertical curve (Figure 503-3D)</h2>
+    <svg id="dia2" aria-label="Profile of a sag vertical curve"></svg>
+    <div class="cap">Profile with the vertical scale exaggerated. The grades are drawn equal and opposite; only their algebraic difference A matters for L = K·A.</div>
+  </section>
+
+  <section class="card context">
+    <h2>Context and assumptions</h2>
+    <h3>Figure 503-3B, Minimum Radius for Horizontal Curve in Construction Zone</h3>
+    <div class="eq">Rmin = V² / 15(e + fmax)&nbsp;&nbsp;&nbsp;&nbsp;e = V² / 15R − f</div>
+    <ul>
+      <li>503-3.04(05): design temporary roads for the construction-zone design speed using AASHTO Method 2, where superelevation is added only after the maximum side friction is used. Flatter curves keep the normal crown; sharper curves get a reduced superelevation rate.</li>
+      <li>Normal crown: e = −0.02 (2% cross slope away from the center of the curve on the outer lane). Superelevated: e = +0.08 maximum. The table values are rounded up to the next 10 ft (note 1), but the 35-mph normal-crown value (510 ft; equation 510.4 ft) and the 55-mph superelevated value (960 ft; equation 960.3 ft) are rounded down. The page uses the figure values.</li>
+      <li>Note 3: for a radius between the table values, solve the equation for e. Example: 55 mph, R = 1000 ft gives e = +0.07.</li>
+      <li>Superelevation transition length and other curve elements: the permanent criteria apply (503-3.04(05) refers to Chapter 43, now Chapter 305).</li>
+      <li>Shoulder used as a travel lane on a curve, where its slope may be opposite to the superelevation (503-3.04(05) options): (1) rebuild the shoulder to the proper rate, practical only if useful for the final alignment; (2) an advisory speed plaque; (3) transverse rumble strips with item 2 (Figure 503-7G); (4) prohibit trucks and other large vehicles from the temporary lane and detour them. A 4% shoulder cross slope is acceptable when the shoulder carries through traffic (503-3.04(09)).</li>
+    </ul>
+    <h3>Figure 503-3D, K Value for Sag Vertical Curve (comfort criteria)</h3>
+    <div class="eq">K = V² / 46.5&nbsp;&nbsp;&nbsp;&nbsp;L = K·A</div>
+    <p>503-3.04(06): sag curves on temporary roads use the comfort criterion (centripetal acceleration not over 1 ft/s²) at the construction-zone design speed. Figure 503-3D rounds K up to the next whole number for design. The figure covers 20 to 55 mph.</p>
+    <h3>Assumptions (not from the IDM)</h3>
+    <ul>
+      <li>A proposed radius equal to or larger than the Figure 503-3B superelevated value is accepted even where the equation gives e a little over 0.08 (because of the rounded-down 55-mph value).</li>
+      <li>The page does not apply a minimum sag curve length other than K·A; check any project or Chapter 302 minimum separately.</li>
+    </ul>
+  </section>
+</main>
+<script src="../data/sources.js"></script>
+<script src="../data/mot.js"></script>
+<script src="../js/calcs.js"></script>
+<script src="../js/calcs-mot.js"></script>
+<script src="../js/help.js"></script>
+<script src="../help/defs-common.js"></script>
+<script src="../help/defs-mot.js"></script>
+<script src="../help/defs-mot-temp-curves.js"></script>
+<script src="../js/steps.js"></script>
+<script src="../data/links.js"></script>
+<script src="../js/refs.js"></script>
+<script src="../js/common.js"></script>
+<script>
+(function () {
+  var U = IDMUI, C = IDMCalc, M = IDM.mot;
+  U.page({ section: "mot", title: "Temporary Roadway Curves", chapters: ["503"] });
+  U.speedOptions("Vcz", M.curve.table.map(function (r) { return r[0]; }), 45);
+
+  function sgn(e, dec) { return (e > 0 ? "+" : e < 0 ? "−" : "") + U.fmt(Math.abs(e), dec); }
+
+  function compute() {
+    var V = U.num("Vcz"), R = U.num("R"), A = U.num("A"), Lp = U.num("Lp");
+    var W = IDMSteps.start(), E = IDMSteps.E, out = "", rows = [], notes = "", tiles = [];
+    var row = C.wzCurveRow(V);
+    if (!row) { U.$("results").innerHTML = U.msg("info", "Choose a construction-zone design speed."); W.end(); draw(null); draw2(null); return; }
+    var f = row[1], Rc = row[2], Rs = row[3], eC = M.curve.eCrown, eM = M.curve.eMax;
+    var RcCalc = C.wzRmin(V, eC, f), RsCalc = C.wzRmin(V, eM, f);
+    var up10 = function (x) { return Math.ceil(x / 10 - 1e-9) * 10; };
+
+    // ---------------------------------------------------------------- minimum radii
+    W.section("Minimum radius (Figure 503-3B)");
+    W.lookup({ title: "Maximum side friction", ref: "Figure 503-3B", html: E.row("V", "=", E.inp(V, "Vcz"), E.unit("mph")), result: E.row("f_max", "=", E.val(f)) });
+    [[eC, RcCalc, Rc, "Normal crown section (e = −0.02)", "note 2"], [eM, RsCalc, Rs, "Superelevated section (e = +0.08)", "note 1"]].forEach(function (k) {
+      var rounded = up10(k[1]);
+      W.eq({ title: "Minimum radius, " + k[3].charAt(0).toLowerCase() + k[3].slice(1), ref: "Figure 503-3B " + k[4], gov: true, lhs: "R_min",
+        sym: E.frac("V^2", E.row(15, E.p(E.row("e", "+", "f_max")))),
+        sub: E.frac(E.pow(E.inp(V, "Vcz"), 2), E.row(15, E.p(E.row(E.c(k[0]), "+", E.val(f))))),
+        result: E.out(k[1], 1, "ft"),
+        then: [["figure value", E.out(k[2], 0, "ft")]],
+        note: rounded === k[2] ? "Rounded up to the next 10 ft (note 1)." : "Note 1 says the table is rounded up to the next 10 ft, which would give " + rounded + " ft; Figure 503-3B shows " + k[2] + " ft. The figure value is used." });
+      if (rounded !== k[2]) notes += U.msg("info", k[3] + " at " + V + " mph: the equation gives " + U.fmt(k[1], 1) + " ft, which note 1 would round up to " + rounded + " ft, but Figure 503-3B lists " + k[2] + " ft. The page uses the figure value.");
+    });
+    tiles.push(["Rmin, normal crown", U.fmt(Rc, 0), "ft"], ["Rmin, superelevated", U.fmt(Rs, 0), "ft"]);
+    rows.push(["fmax at " + V + " mph", U.fmt(f, 2), "Figure 503-3B"]);
+    rows.push(["Minimum radius, normal crown (e = −0.02)", U.fmt(Rc, 0) + " ft", "Figure 503-3B (equation " + U.fmt(RcCalc, 1) + " ft)", "gov"]);
+    rows.push(["Minimum radius, superelevated (e = +0.08)", U.fmt(Rs, 0) + " ft", "Figure 503-3B (equation " + U.fmt(RsCalc, 1) + " ft)", "gov"]);
+
+    // ---------------------------------------------------------------- proposed radius
+    var curve = { R: null, V: V, Rc: Rc, Rs: Rs, state: null, e: null };
+    if (isFinite(R) && R > 0) {
+      var e = C.wzEforR(V, R, f);
+      curve.R = R; curve.e = e;
+      W.section("Proposed radius");
+      W.eq({ title: "Superelevation rate for the proposed radius", ref: "Figure 503-3B note 3", lhs: "e",
+        sym: E.row(E.frac("V^2", E.row(15, "R")), "−", "f_max"),
+        sub: E.row(E.frac(E.pow(E.inp(V, "Vcz"), 2), E.row(15, "×", E.inp(R, "R"))), "−", E.val(f)),
+        result: E.out(e, 3) });
+      if (R >= Rc) {
+        curve.state = "crown";
+        W.check({ title: "Normal crown can be kept", ref: "Figure 503-3B note 2", lhs: E.row("R", "=", E.inp(R, "R"), E.unit("ft")), op: "≥", rhs: E.row(E.val(Rc), E.unit("ft")), ok: true, yes: "Normal crown OK",
+          note: "The required e (" + sgn(e, 3) + ") is not more than −0.02, so the 2% normal crown can stay through the curve." });
+        tiles.push(["e for R", "Normal crown", ""]);
+        rows.push(["Proposed R = " + U.fmt(R, 0) + " ft " + U.badge(true, "≥ " + U.fmt(Rc, 0) + " ft"), "Keep the normal crown (e = −0.02)", "Figure 503-3B note 2", "gov"]);
+      } else if (R >= Rs) {
+        curve.state = "super";
+        var eUse = Math.min(e, eM);
+        W.check({ title: "Normal crown cannot be kept", ref: "Figure 503-3B note 2", lhs: E.row("R", "=", E.inp(R, "R"), E.unit("ft")), op: "<", rhs: E.row(E.val(Rc), E.unit("ft")), ok: null });
+        W.check({ title: "Radius at least the superelevated minimum", ref: "Figure 503-3B", lhs: E.row("R", "=", E.inp(R, "R"), E.unit("ft")), op: "≥", rhs: E.row(E.val(Rs), E.unit("ft")), ok: true });
+        tiles.push(["e for R", sgn(eUse, 3), ""]);
+        rows.push(["Proposed R = " + U.fmt(R, 0) + " ft " + U.badge(true, "≥ " + U.fmt(Rs, 0) + " ft"), "Superelevate at e = " + sgn(eUse, 3) + " (" + sgn(eUse * 100, 1) + "%)", "Figure 503-3B note 3", "gov"]);
+        if (e > eM) notes += U.msg("info", "The equation gives e = " + sgn(e, 4) + ", slightly over 0.08, because the Figure 503-3B value at " + V + " mph is rounded down. The radius equals or exceeds the figure minimum, so the page accepts it at e = +0.08 (not from the IDM).");
+        notes += U.msg("info", "Figure 503-3B note 3 example (55 mph, R = 1000 ft) reports e to two decimals (+0.07). Develop the superelevation over a transition length per the permanent criteria (503-3.04(05) refers to Chapter 43, now Chapter 305).");
+        notes += U.msg("info", "If a shoulder is used as a travel lane on this curve, its slope may be opposite to the superelevation. 503-3.04(05) options: (1) rebuild the shoulder to the proper rate, (2) advisory speed plaque, (3) transverse rumble strips with item 2 (Figure 503-7G), (4) prohibit trucks and other large vehicles. A 4% shoulder cross slope is acceptable for through traffic (503-3.04(09)).");
+      } else {
+        curve.state = "fail";
+        W.check({ title: "Radius at least the superelevated minimum", ref: "Figure 503-3B", lhs: E.row("R", "=", E.inp(R, "R"), E.unit("ft")), op: "≥", rhs: E.row(E.val(Rs), E.unit("ft")), ok: false, no: "Too sharp" });
+        tiles.push(["e for R", sgn(e, 3), ""]);
+        rows.push(["Proposed R = " + U.fmt(R, 0) + " ft " + U.badge(false, "", "&lt; " + U.fmt(Rs, 0) + " ft"), "Needs e = " + sgn(e, 3) + " (over +0.08)", "Figure 503-3B", "gov"]);
+        out += U.msg("fail", "R = " + U.fmt(R, 0) + " ft is sharper than the " + Rs + "-ft minimum for " + V + " mph: it would need e = " + sgn(e, 3) + ", over the 0.08 maximum. Increase the radius or lower the construction-zone design speed.");
+      }
+    } else W.text("Enter a proposed radius to find its superelevation rate (Figure 503-3B note 3).");
+
+    // ---------------------------------------------------------------- sag curve
+    W.section("Sag vertical curve (Figure 503-3D)");
+    var sk = C.wzSagRow(V), Kc = C.wzSagK(V), Kd = sk ? sk[2] : null, L = null, sag = null;
+    W.eq({ title: "K for comfort", ref: "Figure 503-3D", lhs: "K", sym: E.frac("V^2", 46.5), sub: E.frac(E.pow(E.inp(V, "Vcz"), 2), 46.5), result: E.out(Kc, 1),
+      then: [["rounded for design (Figure 503-3D)", E.out(Kd, 0)]] });
+    tiles.push(["Design K (sag)", U.fmt(Kd, 0), ""]);
+    rows.push(["Sag K, comfort (V²/46.5 = " + U.fmt(Kc, 1) + ")", U.fmt(Kd, 0), "Figure 503-3D", "gov"]);
+    if (isFinite(A) && A !== 0) {
+      var Aa = Math.abs(A);
+      L = Kd * Aa;
+      W.eq({ title: "Minimum sag curve length", ref: "Figure 503-3D", gov: true, lhs: "L", sym: E.row("K", "×", "A"), sub: E.row(E.val(Kd), "×", E.inp(Aa, "A")), result: E.out(L, 1, "ft") });
+      tiles.push(["Min. sag length", U.fmt(L, 0), "ft"]);
+      rows.push(["Minimum sag curve length, L = K·A = " + Kd + " × " + U.fmt(Aa, 2), U.fmt(L, 1) + " ft", "Figure 503-3D", "gov"]);
+      sag = { A: Aa, L: L, Lp: null, ok: null };
+      if (isFinite(Lp) && Lp > 0) {
+        var ok = Lp >= L - 1e-9;
+        sag.Lp = Lp; sag.ok = ok;
+        W.check({ title: "Proposed sag curve length", ref: "Figure 503-3D", lhs: E.row("L_p", "=", E.inp(Lp, "Lp"), E.unit("ft")), op: "≥", rhs: E.row(E.val(L, 1), E.unit("ft")), ok: ok, yes: "OK", no: "Too short" });
+        rows.push(["Proposed length " + U.fmt(Lp, 0) + " ft " + U.badge(ok, "≥ " + U.fmt(L, 0) + " ft", "&lt; " + U.fmt(L, 0) + " ft"), ok ? "OK" : "Lengthen to " + U.fmt(Math.ceil(L - 1e-9), 0) + " ft", "Figure 503-3D"]);
+        if (!ok) out += U.msg("fail", "The proposed sag curve (" + U.fmt(Lp, 0) + " ft) is shorter than K·A = " + U.fmt(L, 1) + " ft for " + V + " mph (Figure 503-3D). Lengthen it, reduce A, or lower the construction-zone design speed.");
+        else W.text("Equivalent K of the proposed curve: " + U.fmt(Lp, 0) + " / " + U.fmt(Aa, 2) + " = " + U.fmt(Lp / Aa, 1) + ".");
+      }
+    } else {
+      W.text("Enter A to find the minimum sag curve length L = K·A.");
+      if (isFinite(Lp) && Lp > 0) notes += U.msg("info", "Enter the algebraic difference in grades A to check the proposed sag curve length.");
+    }
+
+    U.$("results").innerHTML = U.stats(tiles) + out + U.kv(rows) + notes;
+    W.end();
+    draw(curve);
+    draw2(sag ? { A: sag.A, L: sag.L, Lp: sag.Lp, ok: sag.ok, K: Kd, V: V } : null);
+  }
+
+  // ---------------------------------------------------------------- plan + sections
+  function draw(c) {
+    var Wd = 900, Hd = 320, svg = U.svg("dia", Wd, Hd);
+    U.defs(svg);
+    if (!c) return;
+    var cx = 300, cy = 290, Rp = 220, half = 22, a1 = -165, a2 = -15;
+    function pt(a, r) { var t = a * Math.PI / 180; return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; }
+    function arc(r) { var p = [], a; for (a = a1; a <= a2 + 0.01; a += 3) p.push(pt(a, r).join(",")); return p; }
+    var outer = arc(Rp + half), inner = arc(Rp - half).reverse();
+    U.el(svg, "polygon", { points: outer.concat(inner).join(" "), fill: "var(--road)" });
+    U.el(svg, "polyline", { points: arc(Rp + half).join(" "), fill: "none", stroke: "var(--ink-2)", "stroke-width": 1.5 });
+    U.el(svg, "polyline", { points: arc(Rp - half).join(" "), fill: "none", stroke: "var(--ink-2)", "stroke-width": 1.5 });
+    U.el(svg, "polyline", { points: arc(Rp).join(" "), fill: "none", stroke: "var(--mark)", "stroke-width": 2 });
+    var m = pt(-60, Rp);
+    U.line(svg, cx, cy, m[0], m[1], "var(--dim)", 1.5).setAttribute("marker-end", "url(#arr-dim)");
+    U.el(svg, "circle", { cx: cx, cy: cy, r: 4, fill: "var(--ink-2)" });
+    U.text(svg, cx + 8, cy + 4, "center", { size: 11 });
+    var lbl = c.R ? "R = " + U.fmt(c.R, 0) + " ft" : "R ≥ " + U.fmt(c.Rs, 0) + " ft (superelevated)";
+    U.text(svg, (cx + m[0]) / 2 + 10, (cy + m[1]) / 2 + 20, lbl, { size: 13, fill: c.state === "fail" ? "var(--fail)" : "var(--dim)" });
+    U.text(svg, cx, 22, c.V + " mph construction-zone design speed", { anchor: "middle", size: 12 });
+    var pc = pt(a1, Rp), ptt = pt(a2, Rp);
+    U.text(svg, pc[0] - 4, pc[1] + 18, "PC", { anchor: "middle", size: 11 });
+    U.text(svg, ptt[0] + 4, ptt[1] + 18, "PT", { anchor: "middle", size: 11 });
+    // insets: x from 600 to 880; outside of the curve on the left of each inset (center of curve to the right)
+    inset(svg, 590, 40, "Normal crown, e = −0.02", "crown", c.state === "crown" ? "var(--pass)" : null, null);
+    var eTxt = c.state === "super" ? sgnS(Math.min(c.e, 0.08)) : (c.state === "fail" ? sgnS(c.e) : "up to +0.08");
+    inset(svg, 590, 180, "Superelevated, e = " + eTxt, "super", c.state === "super" ? "var(--pass)" : (c.state === "fail" ? "var(--fail)" : null), c.state === "fail");
+  }
+  function sgnS(e) { return (e >= 0 ? "+" : "−") + Math.abs(e).toFixed(3); }
+  function inset(svg, x, y, title, kind, frame, bad) {
+    var w = 290, h = 110;
+    U.el(svg, "rect", { x: x, y: y, width: w, height: h, rx: 6, fill: "none", stroke: frame || "var(--ink-3)", "stroke-width": frame ? 2.5 : 1, "stroke-dasharray": frame ? "none" : "4 4" });
+    U.text(svg, x + 10, y + 18, title, { size: 12, fill: bad ? "var(--fail)" : undefined });
+    var x1 = x + 30, x2 = x + w - 30, yc = y + 62, mid = (x1 + x2) / 2, pts;
+    if (kind === "crown") pts = [[x1, yc + 10], [mid, yc], [x2, yc + 10]];
+    else pts = [[x1, yc - 14], [x2, yc + 14]];
+    U.el(svg, "polygon", { points: pts.map(function (p) { return p.join(","); }).join(" ") + " " + pts.slice().reverse().map(function (p) { return p[0] + "," + (p[1] + 10); }).join(" "), fill: "var(--road)" });
+    U.el(svg, "polyline", { points: pts.map(function (p) { return p.join(","); }).join(" "), fill: "none", stroke: "var(--ink-2)", "stroke-width": 1.5 });
+    if (kind === "crown") {
+      U.text(svg, (x1 + mid) / 2, yc - 4, "−2%", { anchor: "middle", size: 11 });
+      U.text(svg, (mid + x2) / 2, yc - 4, "−2%", { anchor: "middle", size: 11 });
+      U.line(svg, mid, yc - 2, mid, yc + 12, "var(--mark)", 2);
+    } else U.text(svg, mid, yc - 10, "e (toward the center of the curve)", { anchor: "middle", size: 11 });
+    U.text(svg, x1, y + h - 6, "outside", { size: 10 });
+    U.text(svg, x2, y + h - 6, "center of curve →", { anchor: "end", size: 10 });
+  }
+
+  // ---------------------------------------------------------------- sag profile
+  function draw2(s) {
+    var Wd = 900, Hd = 260, svg = U.svg("dia2", Wd, Hd);
+    U.defs(svg);
+    if (!s) { U.text(svg, Wd / 2, Hd / 2, "Enter the algebraic difference in grades A to draw the sag curve.", { anchor: "middle", size: 13 }); return; }
+    var Ld = s.Lp ? s.Lp : s.L, g = s.A / 2 / 100, span = 2 * Math.max(Ld, s.L);
+    var x0 = 60, sx = (Wd - 120) / span, xV = x0 + span / 2 * sx;
+    var xC = xV - Ld / 2 * sx, xT = xV + Ld / 2 * sx;
+    var drop = g * span / 2, sy = 140 / Math.max(drop, 1e-6), yV = 210;
+    var Y = function (xf) { return yV - Math.abs(xf) * g * sy; };          // tangent elevation, xf ft from PVI
+    var curveY = function (xf) { var u = xf + Ld / 2; return Y(-Ld / 2) + g * sy * u - g * sy * u * u / Ld; };
+    // ground
+    var pts = [], k;
+    pts.push([x0, Y(-span / 2)]);
+    for (k = 0; k <= 40; k++) { var xf = -Ld / 2 + Ld * k / 40; pts.push([xV + xf * sx, curveY(xf)]); }
+    pts.push([x0 + span * sx, Y(span / 2)]);
+    U.el(svg, "polygon", { points: pts.map(function (p) { return p.join(","); }).join(" ") + " " + (x0 + span * sx) + "," + Hd + " " + x0 + "," + Hd, fill: "var(--earth)", opacity: 0.35 });
+    U.el(svg, "polyline", { points: pts.map(function (p) { return p.join(","); }).join(" "), fill: "none", stroke: "var(--ink)", "stroke-width": 2.5 });
+    U.line(svg, xC, Y(-Ld / 2), xV, yV, "var(--ink-3)", 1, "5 4");
+    U.line(svg, xV, yV, xT, Y(Ld / 2), "var(--ink-3)", 1, "5 4");
+    U.el(svg, "circle", { cx: xV, cy: yV, r: 3.5, fill: "var(--ink-2)" });
+    U.text(svg, xV, yV + 18, "PVI", { anchor: "middle", size: 11 });
+    [[xC, Y(-Ld / 2), "PVC"], [xT, Y(Ld / 2), "PVT"]].forEach(function (p) { U.el(svg, "circle", { cx: p[0], cy: p[1], r: 3.5, fill: "var(--ink-2)" }); U.line(svg, p[0], p[1], p[0], 34, "var(--ink-3)", 1, "4 4"); U.text(svg, p[0], p[1] + 18, p[2], { anchor: "middle", size: 11 }); });
+    U.text(svg, x0 + 10, Y(-span / 2) - 10, "g₁ (falling)", { size: 11 });
+    U.text(svg, x0 + span * sx - 10, Y(span / 2) - 10, "g₂ (rising)", { anchor: "end", size: 11 });
+    U.text(svg, xV, yV + 36, "A = " + U.fmt(s.A, 2) + "%, K = " + s.K + " (" + s.V + " mph)", { anchor: "middle", size: 12 });
+    if (s.Lp) {
+      var col = s.ok ? "var(--pass)" : "var(--fail)";
+      U.dim(svg, xC, 44, xT, 44, "proposed L = " + U.fmt(s.Lp, 0) + " ft", { dy: -6, size: 12, color: col });
+      var xm1 = xV - s.L / 2 * sx, xm2 = xV + s.L / 2 * sx;
+      U.dim(svg, xm1, 76, xm2, 76, "minimum L = K·A = " + U.fmt(s.L, 0) + " ft", { dy: -6, size: 12 });
+    } else U.dim(svg, xC, 44, xT, 44, "minimum L = K·A = " + U.fmt(s.L, 0) + " ft", { dy: -6, size: 12 });
+  }
+  U.bind(compute);
+})();
+</script>
+</body>
+</html>

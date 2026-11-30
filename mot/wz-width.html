@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work-Zone Lane &amp; Shoulder Widths</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-root="..">
+<main class="wrap">
+  <h1>Work-Zone Lane &amp; Shoulder Widths</h1>
+  <p class="lede">Checks the lane width and shoulder or barrier offsets maintained through a work zone against 503-3.04(02), including the freeway bridge allowance, barrier and shoulder-break offsets, the clear travel width for wide-load signing, the capacity-analysis trigger, and the tall-cone allowance of 503-7.02(01) item 4.</p>
+
+  <div class="calc-grid">
+    <section class="card inputs">
+      <h2>Inputs</h2>
+      <fieldset><legend>Facility</legend>
+        <div class="field"><label for="fac">Facility type</label><select id="fac"></select></div>
+        <div class="field"><label for="inter">Interstate?</label><select id="inter"><option value="yes" selected>Yes</option><option value="no">No</option></select></div>
+        <div class="field"><label for="tot">Total lanes on the facility<small>Both directions</small></label><input id="tot" type="number" step="1" min="1" value="4"></div>
+        <div class="field"><label for="aadt">AADT</label><input id="aadt" type="number" step="1000" min="0" value="40000"></div>
+      </fieldset>
+      <fieldset><legend>Temporary cross section, one direction</legend>
+        <div class="field"><label for="n">Lanes maintained in the direction</label><input id="n" type="number" step="1" min="1" value="2"></div>
+        <div class="field"><label for="lw">Lane width (ft)</label><input id="lw" type="number" step="0.5" min="0" value="11"></div>
+        <div class="field"><label for="offL">Left shoulder or barrier offset (ft)<small>Blank = centerline next to opposing traffic (two-way roads)</small></label><input id="offL" type="number" step="0.5" min="0" value="2"></div>
+        <div class="field"><label for="offR">Right shoulder or barrier offset (ft)</label><input id="offR" type="number" step="0.5" min="0" value="2"></div>
+        <div class="field"><label for="bar">Temporary barrier along the travel way</label><select id="bar"><option value="none" selected>None</option><option value="left">Left side</option><option value="right">Right side</option><option value="both">Both sides</option></select></div>
+        <div class="field"><label for="brk">Edge of lane to shoulder break (ft)<small>Optional</small></label><input id="brk" type="number" step="0.5" min="0"></div>
+        <div class="field"><label for="extra">Appurtenance-free width beyond the shoulders (ft)<small>Optional</small></label><input id="extra" type="number" step="0.5" min="0" value="0"></div>
+      </fieldset>
+      <fieldset><legend>Freeway bridge allowance (503-3.04(02) item 1)</legend>
+        <div class="field"><label for="bridge">At a bridge or its approach?</label><select id="bridge"><option value="no" selected>No</option><option value="yes">Yes</option></select></div>
+        <div class="field"><label for="ihcp">IHCP closure schedule does not allow a lane reduction?</label><select id="ihcp"><option value="no" selected>No</option><option value="yes">Yes</option></select></div>
+      </fieldset>
+    </section>
+    <section class="card">
+      <h2>Results</h2>
+      <div id="results"></div>
+    </section>
+  </div>
+
+  <section class="card diagram">
+    <h2>Diagram: temporary cross section, one direction</h2>
+    <svg id="dia" aria-label="Cross section of the temporary travel way"></svg>
+    <div class="cap">Cross section looking in the direction of travel, drawn to scale horizontally (barrier and slope heights are schematic). Widths that do not meet 503-3.04(02) are drawn in red.</div>
+  </section>
+
+  <section class="card context">
+    <h2>Context and assumptions</h2>
+    <h3>Lane and shoulder widths, 503-3.04(02)</h3>
+    <ul>
+      <li>Freeway: 12-ft lanes preferred; at least 11-ft lanes with shoulders or barrier offsets of 2 ft or wider. At bridges and their approaches an 11-ft lane with a 1-ft shoulder or barrier offset may be used when (a) the available cross section is at least 13 ft but less than 15 ft for one lane, 24 or 25 ft for two lanes, 35 or 36 ft for three lanes, and so on, or (b) the IHCP closure schedule does not allow a lane reduction. With more than two lanes in a direction, the inside lanes should be at least 11 ft.</li>
+      <li>A lane narrower than 11 ft on an Interstate needs an IHCP exception, with a capacity evaluation that accounts for the maintained lane widths. Otherwise, a combination that does not meet item 1 needs a capacity analysis submitted with the work zone exception request.</li>
+      <li>Divided non-freeway: at least 11-ft lanes with 2-ft shoulders. Where the cross section is limited and a lane reduction is not viable, an 11-ft lane with a 1-ft shoulder, or a 10-ft lane with a 1'-6" shoulder, can be considered.</li>
+      <li>Undivided highway: at least 10-ft lanes and 1-ft shoulders. Runaround (road closure with diversion): 12-ft lanes, 6-ft shoulders. Median crossover: one-lane one-way 16-ft lane with 5-ft shoulders; multi-lane or two-way 12-ft lanes with 5-ft shoulders.</li>
+      <li>Barrier offset (item 7): at least 2 ft from the edge of the temporary travel lane to barrier wall or guardrail. Shoulder break (item 8): at least 4 ft from the edge of the temporary travel lane.</li>
+      <li>A work zone design exception request should be submitted if the recommended combined lane and shoulder width cannot be provided (503-3.04).</li>
+    </ul>
+    <h3>Restricted widths, item 6</h3>
+    <p>Clear travel width = travel lanes + shoulders + appurtenance-free area, per direction. Below 12 ft 4 in., the MOT plan should include advance warning signs stating the available width (wide-load permits allow up to 12 ft 4 in.). Freeways: "WIDE LOAD RESTRICTION" (XW20-YWR(A)) about 2 mi and 1 mi ahead, then "LOADS OVER __ FT WIDE MUST EXIT" (XW20-YWR(B)) approaching the last interchange or state highway intersection. Non-freeways: XW20-YWR(A) at 1 mi and ½ mi, then "NO LOADS OVER __ FT WIDE" (XW20-YWL(C)) ahead of the restriction but past the last intersection. Signs are also needed on intersecting highways, major local roads and commercial drives within the segment; see INDOT Standard Drawings 801-TCSN.</p>
+    <h3>Capacity analysis</h3>
+    <p>Where the cross-section width is reduced on a non-Interstate freeway, expressway or higher-volume arterial with AADT over 12,000 (two-lane highway) or over 30,000 (4 or more lanes), a traffic capacity analysis should be part of the Traffic Management Plan.</p>
+    <h3>Tall cones, 503-7.02(01) item 4</h3>
+    <p>On freeways, tall cones (42-in. channelizers) may delineate tangents where the effective lane width with drums would be less than 10 ft (lane width minus the 2-ft drum). On non-freeways they may also delineate tapers, tangents, opposing directions and drop-offs.</p>
+    <h3>Assumptions (not from the IDM)</h3>
+    <ul>
+      <li>One lane width is entered for all lanes, so the inside-lane rule for three or more lanes is met whenever the lane width is at least 11 ft.</li>
+      <li>"Available cross section" for the bridge allowance is taken as lanes plus both offsets.</li>
+      <li>At a freeway bridge under the item 1 allowance, a 1-ft barrier offset is accepted in place of the 2-ft item 7 minimum.</li>
+      <li>The width on the wide-load signs is the clear travel width rounded down to the inch.</li>
+      <li>A facility with 3 lanes in total is checked against the two-lane AADT threshold (12,000).</li>
+      <li>Freeway wide-load signing is used when the facility type is Freeway or the road is an Interstate.</li>
+    </ul>
+  </section>
+</main>
+<script src="../data/sources.js"></script>
+<script src="../data/mot.js"></script>
+<script src="../js/calcs.js"></script>
+<script src="../js/calcs-mot.js"></script>
+<script src="../js/help.js"></script>
+<script src="../help/defs-common.js"></script>
+<script src="../help/defs-mot.js"></script>
+<script src="../help/defs-mot-wz-width.js"></script>
+<script src="../js/steps.js"></script>
+<script src="../data/links.js"></script>
+<script src="../js/refs.js"></script>
+<script src="../js/common.js"></script>
+<script>
+(function () {
+  var U = IDMUI, C = IDMCalc, M = IDM.mot, WD = M.widths;
+  U.page({ section: "mot", title: "Work-Zone Lane & Shoulder Widths", chapters: ["503"] });
+  U.$("fac").innerHTML = Object.keys(WD.facility).map(function (k) {
+    return '<option value="' + k + '"' + (k === "freeway" ? " selected" : "") + ">" + U.esc(WD.facility[k].label) + "</option>";
+  }).join("");
+
+  function ftin(ft) {
+    var inch = Math.floor(ft * 12 + 1e-6), f = Math.floor(inch / 12), i = inch - f * 12;
+    return f + "'-" + i + '"';
+  }
+  function fw(x) { return x === Math.round(x) ? String(x) : U.fmt(x, 1); }
+
+  // ---- analysis (no DOM)
+  function analyze(p) {
+    var F = WD.facility[p.fac], a = { F: F };
+    a.twoWay = p.fac === "undivided" || p.fac === "runaround" || p.fac === "xoverN";
+    a.clL = !isFinite(p.offL) && a.twoWay;          // left side is a centerline next to opposing traffic
+    a.oL = isFinite(p.offL) ? p.offL : 0;
+    a.oR = isFinite(p.offR) ? p.offR : 0;
+    a.ex = isFinite(p.extra) ? p.extra : 0;
+    a.lanes = p.n * p.lw;
+    a.avail = a.lanes + a.oL + a.oR;
+    a.ctw = a.avail + a.ex;
+    a.barL = p.bar === "left" || p.bar === "both";
+    a.barR = p.bar === "right" || p.bar === "both";
+    a.laneOk = p.lw >= F.lane - 1e-9;
+    a.shLOk = a.clL || a.oL >= F.sh - 1e-9;
+    a.shROk = a.oR >= F.sh - 1e-9;
+    a.std = a.laneOk && a.shLOk && a.shROk;
+    a.mode = a.std ? "std" : null;
+    a.reqLane = F.lane; a.reqSh = F.sh;
+    if (p.fac === "freeway") {
+      a.pref = p.lw >= F.prefLane - 1e-9;
+      a.br = C.wzBridgeRange(p.n);
+      a.inRange = a.avail >= a.br[0] - 1e-9 && a.avail < a.br[1] - 1e-9;
+      a.bridgeGeo = p.lw >= F.bridgeLane - 1e-9 && a.oL >= F.bridgeSh - 1e-9 && a.oR >= F.bridgeSh - 1e-9;
+      a.bridgeOk = p.bridge && a.bridgeGeo && (a.inRange || p.ihcp);
+      if (!a.std && a.bridgeOk) { a.mode = "bridge"; a.reqLane = F.bridgeLane; a.reqSh = F.bridgeSh; }
+    }
+    if (p.fac === "divided" && !a.std) {
+      for (var i = 0; i < F.restricted.length; i++) {
+        var r = F.restricted[i];
+        if (p.lw >= r[0] - 1e-9 && (a.clL || a.oL >= r[1] - 1e-9) && a.oR >= r[1] - 1e-9) { a.mode = "restricted"; a.restr = r; a.reqLane = r[0]; a.reqSh = r[1]; break; }
+      }
+    }
+    a.met = a.mode !== null;
+    // barrier offset (item 7); the item 1 bridge allowance permits a 1-ft barrier offset
+    a.bmin = a.mode === "bridge" ? F.bridgeSh : WD.barrierOffset;
+    a.barLOk = !a.barL || a.oL >= a.bmin - 1e-9;
+    a.barROk = !a.barR || a.oR >= a.bmin - 1e-9;
+    a.brkOk = isFinite(p.brk) ? p.brk >= WD.shoulderBreak - 1e-9 : null;
+    a.ihcpExc = p.fac === "freeway" && p.inter && p.lw < 11 - 1e-9;
+    a.wzExc = !a.met || !a.barLOk || !a.barROk || a.brkOk === false;
+    // capacity analysis trigger for non-Interstate routes when the width is reduced
+    a.capThr = p.tot >= 4 ? WD.capacityAADT.fourPlus : WD.capacityAADT.twoLane;
+    a.capAadt = !p.inter && isFinite(p.aadt) && p.aadt > a.capThr;
+    // restricted width (item 6)
+    a.wide = a.ctw < WD.wideLoad - 1e-9;
+    a.fwySigns = p.fac === "freeway" || p.inter;
+    a.signMi = WD.wideLoadSigns[a.fwySigns ? "freeway" : "other"];
+    // tall cones (503-7.02(01) item 4)
+    a.eff = p.lw - 2;
+    a.tall = a.eff < 10 - 1e-9;
+    return a;
+  }
+  // ---- end analysis
+
+  function compute() {
+    var p = { fac: U.str("fac"), n: U.num("n"), lw: U.num("lw"), offL: U.num("offL"), offR: U.num("offR"), bar: U.str("bar"), brk: U.num("brk"),
+      bridge: U.str("bridge") === "yes", ihcp: U.str("ihcp") === "yes", inter: U.str("inter") === "yes", aadt: U.num("aadt"), tot: U.num("tot"), extra: U.num("extra") };
+    var W = IDMSteps.start(), E = IDMSteps.E;
+    if (!(p.n >= 1) || !(p.lw > 0) || !isFinite(p.offR)) {
+      U.$("results").innerHTML = U.msg("info", "Enter the lanes maintained, the lane width and the right offset.");
+      W.end("Enter the lanes maintained, the lane width and the right offset.");
+      U.svg("dia", 900, 60);
+      return;
+    }
+    var a = analyze(p), F = a.F, out = "", notes = "";
+    var reqTxt = fw(a.reqLane) + " ft / " + fw(a.reqSh) + " ft";
+    var excTxt = a.ihcpExc ? "Yes" : (a.wzExc ? "Yes" : "No");
+    var excUnit = a.ihcpExc ? "IHCP + work zone" : (a.wzExc ? "work zone exception" : "");
+    out += U.stats([
+      ["Clear travel width", fw(a.ctw), "ft (" + ftin(a.ctw) + ")"],
+      ["Required minimum lane / offset", reqTxt, a.mode === "bridge" ? "bridge allowance" : (a.mode === "restricted" ? "restricted alternative" : "")],
+      ["Exception needed", excTxt, excUnit]
+    ]);
+
+    // ---- messages
+    if (!a.met) {
+      var why = [];
+      if (!a.laneOk) why.push("lane width " + fw(p.lw) + " ft &lt; " + F.lane + " ft");
+      if (!a.shLOk) why.push("left offset " + fw(a.oL) + " ft &lt; " + F.sh + " ft");
+      if (!a.shROk) why.push("right offset " + fw(a.oR) + " ft &lt; " + F.sh + " ft");
+      out += U.msg("fail", "The lane and shoulder combination does not meet 503-3.04(02) for the facility type " + U.esc(F.label) + " (" + why.join("; ") + "). Submit a work zone design exception request" +
+        (p.fac === "freeway" && !a.ihcpExc ? ", with a capacity analysis (503-3.04(02) item 1)." : "."));
+    }
+    if (a.ihcpExc) out += U.msg("fail", "Lane width below 11 ft on an Interstate: an exception to the IHCP is required, with an evaluation of traffic capacity that accounts for the maintained lane widths (503-3.04(02) item 1; 503-3.02).");
+    if (!a.barLOk || !a.barROk) out += U.msg("fail", "Barrier offset below " + fw(a.bmin) + " ft on the " + (!a.barLOk && !a.barROk ? "left and right" : (!a.barLOk ? "left" : "right")) + " side. 503-3.04(02) item 7: the offset from the edge of the temporary travel lane to barrier wall or guardrail should be at least 2 ft.");
+    if (a.brkOk === false) out += U.msg("fail", "Shoulder break " + fw(p.brk) + " ft from the edge of the travel lane. 503-3.04(02) item 8: at least 4 ft.");
+    if (a.wide) {
+      var w = ftin(a.ctw);
+      out += U.msg("warn", "Clear travel width " + w + " is less than 12'-4\": the MOT plan should include advance wide-load restriction signs stating the available width (503-3.04(02) item 6).");
+      var sg = a.fwySigns ? [
+        ["XW20-YWR(A)", "WIDE LOAD RESTRICTION " + a.signMi[0] + " MILES", "About " + a.signMi[0] + " mi ahead of the restriction"],
+        ["XW20-YWR(A)", "WIDE LOAD RESTRICTION " + a.signMi[1] + " MILE", "About " + a.signMi[1] + " mi ahead of the restriction"],
+        ["XW20-YWR(B)", "LOADS OVER " + w + " WIDE MUST EXIT", "Approaching the last interchange or state highway intersection before the restriction"]
+      ] : [
+        ["XW20-YWR(A)", "WIDE LOAD RESTRICTION " + a.signMi[0] + " MILE", "About " + a.signMi[0] + " mi ahead of the restriction"],
+        ["XW20-YWR(A)", "WIDE LOAD RESTRICTION ½ MILE", "About ½ mi ahead of the restriction"],
+        ["XW20-YWL(C)", "NO LOADS OVER " + w + " WIDE", "Ahead of the restriction, downstream of the last intersection"]
+      ];
+      notes += "<h3 style='margin-top:14px'>Wide-load restriction signs (" + (a.fwySigns ? "freeway" : "non-freeway") + ")</h3>" +
+        U.table(["Sign", "Legend", "Location"], sg.map(function (r) { return [r[0], U.esc(r[1]), r[2]]; }), 9) +
+        U.msg("info", "Also sign the approaches to the last state highway intersection before the restriction and the intersecting highways, major local roads and commercial drives within the restricted segment (503-3.04(02) item 6; INDOT Standard Drawings 801-TCSN). The width shown is rounded down to the inch (not from the IDM).");
+    }
+    if (a.capAadt) out += U.msg("warn", "AADT " + U.fmt(p.aadt, 0) + " exceeds " + U.fmt(a.capThr, 0) + " (" + (p.tot >= 4 ? "4 or more lanes" : "two-lane highway") + "). If the work zone reduces the cross-section width on this non-Interstate freeway, expressway or higher-volume arterial, a traffic capacity analysis should be part of the Traffic Management Plan (503-3.04(02)).");
+
+    // ---- details
+    var rows = [
+      ["Facility minimum (lane / shoulder or offset)", fw(F.lane) + " ft / " + fw(F.sh) + " ft", "503-3.04(02)"],
+      ["Lane width", fw(p.lw) + " ft " + U.badge(a.laneOk || (a.met && p.lw >= a.reqLane), "OK", "Below " + fw(a.reqLane) + " ft"), "Minimum " + fw(a.reqLane) + " ft", "gov"],
+      ["Left offset", a.clL ? "Centerline (two-way)" : fw(a.oL) + " ft " + U.badge(a.oL >= a.reqSh - 1e-9, "OK", "Below " + fw(a.reqSh) + " ft"), a.clL ? "No shoulder needed beside opposing traffic" : "Minimum " + fw(a.reqSh) + " ft"],
+      ["Right offset", fw(a.oR) + " ft " + U.badge(a.oR >= a.reqSh - 1e-9, "OK", "Below " + fw(a.reqSh) + " ft"), "Minimum " + fw(a.reqSh) + " ft"],
+      ["Available cross section (lanes + offsets)", fw(a.avail) + " ft", p.n + " × " + fw(p.lw) + " + " + fw(a.oL) + " + " + fw(a.oR)],
+      ["Clear travel width", fw(a.ctw) + " ft (" + ftin(a.ctw) + ")", "Lanes + shoulders + appurtenance-free width (item 6)", "gov"]
+    ];
+    if (p.fac === "freeway") {
+      rows.push(["12-ft lanes preferred", a.pref ? "Yes" : "No, " + fw(p.lw) + " ft", "503-3.04(02) item 1"]);
+      rows.push(["Bridge allowance range for " + p.n + (p.n === 1 ? " lane" : " lanes"), "≥ " + a.br[0] + " and &lt; " + a.br[1] + " ft", "503-3.04(02) item 1a"]);
+      if (p.bridge) rows.push(["Bridge allowance (11-ft lane, 1-ft offset)", a.bridgeOk ? "Applies" : "Does not apply", a.bridgeGeo ? (a.inRange ? "Available width in range" : (p.ihcp ? "IHCP does not allow a lane reduction" : "Available width " + fw(a.avail) + " ft not in range and IHCP allows a reduction")) : "Needs lanes ≥ 11 ft and offsets ≥ 1 ft"]);
+    }
+    if (a.barL || a.barR) rows.push(["Barrier offset", (a.barL ? "L " + fw(a.oL) + " ft " : "") + (a.barR ? "R " + fw(a.oR) + " ft " : "") + U.badge(a.barLOk && a.barROk, "OK", "Below " + fw(a.bmin) + " ft"), "503-3.04(02) item 7" + (a.mode === "bridge" ? " (1 ft under the bridge allowance)" : "")]);
+    if (a.brkOk !== null) rows.push(["Shoulder break offset", fw(p.brk) + " ft " + U.badge(a.brkOk, "OK", "Below 4 ft"), "503-3.04(02) item 8"]);
+    rows.push(["Clear travel width ≥ 12'-4\"", a.wide ? "No: wide-load signs" : "Yes", "503-3.04(02) item 6"]);
+    rows.push(["Capacity analysis threshold (non-Interstate)", p.inter ? "Interstate: IHCP applies" : "AADT > " + U.fmt(a.capThr, 0), "503-3.04(02)"]);
+    rows.push(["Effective lane width with drums", fw(a.eff) + " ft" + (a.tall ? " (&lt; 10 ft)" : ""), "Lane width − 2 ft (503-7.02(01) item 4)"]);
+    out += U.kv(rows);
+
+    if (a.mode === "bridge") notes += U.msg("info", "Bridge allowance used (503-3.04(02) item 1): 11-ft lane with 1-ft shoulder or barrier offset, because " + (a.inRange ? "the available cross section (" + fw(a.avail) + " ft) is at least " + a.br[0] + " but less than " + a.br[1] + " ft." : "the IHCP closure schedule does not allow a lane reduction."));
+    if (a.mode === "restricted") notes += U.msg("info", "Restricted alternative used (" + fw(a.restr[0]) + "-ft lane with " + (a.restr[1] === 1.5 ? "1'-6\"" : fw(a.restr[1]) + "-ft") + " shoulder): acceptable only where the available cross section is limited and a reduction in the number of lanes is not viable (503-3.04(02) item 2). Document why.");
+    if (p.fac === "freeway" && !a.pref && a.met) notes += U.msg("info", "12-ft lanes are preferred on freeways; " + fw(p.lw) + " ft meets the minimum.");
+    if (p.fac === "freeway" && p.n > 2) notes += U.msg("info", "More than two lanes in the direction: the inside lanes should be at least 11 ft (503-3.04(02) item 1a).");
+    if (p.fac === "freeway" && p.bridge && !a.bridgeOk && !a.std) notes += U.msg("info", "The bridge allowance does not apply: it needs 11-ft lanes, offsets of at least 1 ft, and either an available cross section of at least " + a.br[0] + " but less than " + a.br[1] + " ft or an IHCP schedule that does not allow a lane reduction.");
+    if (a.tall) notes += U.msg("info", a.fwySigns ? "Effective lane width with drums would be " + fw(a.eff) + " ft (&lt; 10 ft): tall cones (42-in. channelizers) may be used to delineate tangents (503-7.02(01) item 4)." : "Effective lane width with drums would be " + fw(a.eff) + " ft (&lt; 10 ft): tall cones may be used to delineate tapers, tangents, opposing directions and drop-offs on non-freeways (503-7.02(01) item 4).");
+    if (p.inter && (p.fac === "divided" || p.fac === "undivided")) notes += U.msg("info", "Interstate is set to Yes but the facility type is not Freeway. Interstates are freeways; check the facility type.");
+    if (!isFinite(p.offL) && !a.twoWay) notes += U.msg("info", "Left offset is blank; it is taken as 0 ft. A blank left offset means a centerline only on undivided roads, runarounds and two-way crossovers.");
+    if (a.barL && a.barR && a.ex > 0) notes += U.msg("info", "Barrier is on both sides, so appurtenance-free width beyond the offsets is normally not usable; check the " + fw(a.ex) + " ft entered.");
+    if (!a.capAadt && !p.inter && isFinite(p.aadt)) notes += U.msg("info", "AADT " + U.fmt(p.aadt, 0) + " does not exceed " + U.fmt(a.capThr, 0) + ": the 503-3.04(02) capacity-analysis trigger is not met.");
+    out += notes;
+
+    // ---- calculation steps
+    W.section("Facility minimums (503-3.04(02))");
+    W.lookup({ title: "Minimum lane width and shoulder or offset", ref: "503-3.04(02)", html: E.inp(F.label, "fac"), result: E.row(E.val(F.lane), E.unit("ft"), E.t("lane,"), E.val(F.sh), E.unit("ft"), E.t("shoulder")) });
+    W.eq({ title: "Available cross section", ref: "503-3.04(02) item 1a", lhs: "A", sym: E.row("n", "×", "w", "+", "o_L", "+", "o_R"),
+      sub: E.row(E.inp(p.n, "n"), "×", E.inp(p.lw, "lw"), "+", a.clL ? E.c(0) : E.inp(a.oL, "offL"), "+", E.inp(a.oR, "offR")), result: E.out(a.avail, 1, "ft") });
+    W.check({ title: "Lane width", ref: "503-3.04(02)", lhs: E.row("w", "=", E.inp(p.lw, "lw"), E.unit("ft")), op: "≥", rhs: E.row(E.val(F.lane), E.unit("ft")), ok: a.laneOk });
+    if (!a.clL) W.check({ title: "Left shoulder or offset", ref: "503-3.04(02)", lhs: E.row("o_L", "=", E.inp(a.oL, "offL"), E.unit("ft")), op: "≥", rhs: E.row(E.val(F.sh), E.unit("ft")), ok: a.shLOk });
+    W.check({ title: "Right shoulder or offset", ref: "503-3.04(02)", lhs: E.row("o_R", "=", E.inp(a.oR, "offR"), E.unit("ft")), op: "≥", rhs: E.row(E.val(F.sh), E.unit("ft")), ok: a.shROk });
+    if (p.fac === "freeway") {
+      W.check({ title: "Preferred freeway lane width", ref: "503-3.04(02) item 1", lhs: E.row("w", "=", E.inp(p.lw, "lw"), E.unit("ft")), op: "≥", rhs: E.row(E.c(12), E.unit("ft")), ok: null, note: a.pref ? "Preferred width provided." : "Below the preferred 12 ft; 11 ft is the minimum." });
+      if (p.bridge && !a.std) {
+        W.lookup({ title: "Bridge allowance range", ref: "503-3.04(02) item 1a", html: E.row("n", "=", E.inp(p.n, "n")), result: E.row(E.val(a.br[0]), "≤", "A", "<", E.val(a.br[1]), E.unit("ft")), note: "11n + 2 ≤ A < 11n + 4 (13 to < 15 ft for one lane, 24 or 25 ft for two, 35 or 36 ft for three)." });
+        W.check({ title: "Available cross section in the range", ref: "503-3.04(02) item 1a", lhs: E.row("A", "=", E.val(a.avail, 1), E.unit("ft")), op: "∈", rhs: E.row("[", E.val(a.br[0]), ",", E.val(a.br[1]), ")"), ok: a.inRange, yes: "In range", no: p.ihcp ? "Not in range (IHCP item 1b applies)" : "Not in range" });
+        W.check({ title: "11-ft lane with 1-ft offsets", ref: "503-3.04(02) item 1", lhs: E.row("w", "=", E.inp(p.lw, "lw"), E.t(", o ="), E.val(Math.min(a.oL, a.oR), 1)), op: "≥", rhs: E.row(E.c(11), E.t(","), E.c(1), E.unit("ft")), ok: a.bridgeGeo });
+      }
+      if (a.ihcpExc) W.text("Interstate lane width below 11 ft: IHCP exception required (503-3.04(02) item 1).");
+    }
+    if (p.fac === "divided" && !a.std) W.text("Restricted alternatives (item 2): 11-ft lane with 1-ft shoulder, or 10-ft lane with 1'-6\" shoulder → " + (a.mode === "restricted" ? "met by " + fw(a.restr[0]) + " ft / " + fw(a.restr[1]) + " ft." : "not met."));
+    if (a.barL || a.barR) {
+      W.section("Barrier and shoulder break (items 7 and 8)");
+      if (a.barL) W.check({ title: "Left barrier offset", ref: "503-3.04(02) item 7", lhs: E.row("o_L", "=", E.inp(a.oL, "offL"), E.unit("ft")), op: "≥", rhs: E.row(E.val(a.bmin), E.unit("ft")), ok: a.barLOk });
+      if (a.barR) W.check({ title: "Right barrier offset", ref: "503-3.04(02) item 7", lhs: E.row("o_R", "=", E.inp(a.oR, "offR"), E.unit("ft")), op: "≥", rhs: E.row(E.val(a.bmin), E.unit("ft")), ok: a.barROk });
+    }
+    if (a.brkOk !== null) {
+      if (!(a.barL || a.barR)) W.section("Shoulder break (item 8)");
+      W.check({ title: "Shoulder break offset", ref: "503-3.04(02) item 8", lhs: E.row(E.inp(p.brk, "brk"), E.unit("ft")), op: "≥", rhs: E.row(E.c(4), E.unit("ft")), ok: a.brkOk });
+    }
+    W.section("Clear travel width (item 6)");
+    W.eq({ title: "Clear travel width", ref: "503-3.04(02) item 6", lhs: "W_c", sym: E.row("A", "+", "W_af"), sub: E.row(E.val(a.avail, 1), "+", E.inp(a.ex, "extra")), result: E.out(a.ctw, 1, "ft"), then: ["rounded down to the inch", E.out(ftin(a.ctw))] });
+    W.check({ title: "Wide-load permit width", ref: "503-3.04(02) item 6", lhs: E.row("W_c", "=", E.val(a.ctw, 2), E.unit("ft")), op: "≥", rhs: E.row(E.c("12'-4\""), "=", E.c(12.33), E.unit("ft")), ok: !a.wide, yes: "No signs needed", no: "Wide-load signs" });
+    W.section("Capacity and devices");
+    if (!p.inter && isFinite(p.aadt)) W.check({ title: "Capacity analysis trigger (if the width is reduced)", ref: "503-3.04(02)", lhs: E.row("AADT", "=", E.inp(p.aadt, "aadt")), op: ">", rhs: E.row(E.val(a.capThr), E.t(p.tot >= 4 ? "(" : "("), E.inp(p.tot, "tot"), E.t(p.tot >= 4 ? "lanes ≥ 4)" : "lanes)")), ok: null, note: a.capAadt ? "Exceeded: capacity analysis as part of the TMP." : "Not exceeded." });
+    else W.text(p.inter ? "Interstate: lane restrictions and closures follow the IHCP schedules (503-3.02)." : "Enter the AADT to check the capacity-analysis trigger.");
+    W.eq({ title: "Effective lane width with drums", ref: "503-7.02(01) item 4", lhs: "w_eff", sym: E.row("w", "−", E.c(2)), sub: E.row(E.inp(p.lw, "lw"), "−", E.c(2)), result: E.out(a.eff, 1, "ft"), note: a.tall ? "Less than 10 ft: tall cones may be used." : "10 ft or more: drums can be used." });
+    W.end();
+
+    U.$("results").innerHTML = out;
+    draw(a, p);
+  }
+
+  function draw(a, p) {
+    var Wd = 900, H = 290, svg = U.svg("dia", Wd, H);
+    U.defs(svg);
+    var F = a.F, lanes = a.lanes, oL = a.oL, oR = a.oR, ex = a.ex;
+    var exLeft = a.barR && !a.barL;
+    var brk = isFinite(p.brk) ? p.brk : null;
+    // horizontal extents in ft from the left edge of the travel lanes
+    var leftEdge = a.clL ? -8 : -oL - (a.barL ? 2 : 0) - (exLeft ? ex : 0) - 6;
+    var rightEdge = lanes + Math.max(oR + (a.barR ? 2 : 0) + (exLeft ? 0 : ex), brk || 0) + 8;
+    var sc = Math.min(26, 820 / (rightEdge - leftEdge)), x0 = 40 - leftEdge * sc;
+    function X(ft) { return x0 + ft * sc; }
+    var ySurf = 170, slab = 12, red = "var(--fail)";
+    // ground, following the shoulder edges and side slopes
+    var gl = -oL - (a.barL ? 2 : 0) - (exLeft ? ex : 0);
+    var gr = brk !== null ? lanes + brk : lanes + oR + (a.barR ? 2 : 0) + (!exLeft ? ex : 0);
+    var yToe = ySurf + 40, gpts = a.clL ? [[0, ySurf + slab]] : [[0, yToe], [X(gl - 6), yToe], [X(gl), ySurf]];
+    gpts = gpts.concat([[X(gr), ySurf], [X(gr + 6), yToe], [Wd, yToe], [Wd, H], [0, H]]);
+    U.el(svg, "polygon", { points: gpts.map(function (q) { return q.join(","); }).join(" "), fill: "var(--earth)", opacity: 0.35 });
+    // lanes
+    U.el(svg, "rect", { x: X(0), y: ySurf, width: lanes * sc, height: slab, fill: "var(--road)" });
+    for (var i = 1; i < p.n; i++) U.line(svg, X(i * p.lw) - 4, ySurf - 1, X(i * p.lw) + 4, ySurf - 1, "#fff", 3);
+    if (!a.laneOk && !a.met) U.line(svg, X(0), ySurf - 2, X(lanes), ySurf - 2, red, 3);
+    // left side
+    if (a.clL) {
+      U.el(svg, "rect", { x: X(-8), y: ySurf, width: 8 * sc, height: slab, fill: "var(--road)", opacity: 0.6 });
+      U.line(svg, X(0) - 2, ySurf - 1, X(0) - 2, ySurf + slab, "var(--mark)", 2);
+      U.line(svg, X(0) + 2, ySurf - 1, X(0) + 2, ySurf + slab, "var(--mark)", 2);
+      U.text(svg, X(-4), ySurf + slab + 18, "opposing", { anchor: "middle", size: 11, fill: "var(--ink-3)" });
+    } else {
+      var lBad = !a.shLOk && !a.met || !a.barLOk;
+      if (oL > 0) U.el(svg, "rect", { x: X(-oL), y: ySurf, width: oL * sc, height: slab, fill: lBad ? red : "var(--road-2)", opacity: lBad ? 0.55 : 1 });
+      U.line(svg, X(0), ySurf - 1, X(0), ySurf + 3, "#fff", 2);
+      var xl = -oL;
+      if (a.barL) { tcb(X(-oL - 2), X(-oL), !a.barLOk); xl -= 2; }
+      if (exLeft && ex > 0) { zone(X(xl - ex), X(xl)); xl -= ex; }
+      U.path(svg, "M" + X(xl) + "," + ySurf + " L" + X(xl - 6) + "," + (ySurf + 40), "var(--ink-2)", 1.5);
+      U.line(svg, X(xl), ySurf, X(-oL), ySurf, "var(--ink-2)", 1.5);
+    }
+    // right side
+    var rBad = !a.shROk && !a.met || !a.barROk;
+    if (oR > 0) U.el(svg, "rect", { x: X(lanes), y: ySurf, width: oR * sc, height: slab, fill: rBad ? red : "var(--road-2)", opacity: rBad ? 0.55 : 1 });
+    U.line(svg, X(lanes), ySurf - 1, X(lanes), ySurf + 3, "#fff", 2);
+    var xr = lanes + oR;
+    if (a.barR) { tcb(X(xr), X(xr + 2), !a.barROk); xr += 2; }
+    if (!exLeft && ex > 0) { zone(X(xr), X(xr + ex)); xr += ex; }
+    var xBreak = brk !== null ? lanes + brk : xr;
+    U.line(svg, X(lanes + oR), ySurf, X(Math.max(xBreak, lanes + oR)), ySurf, "var(--ink-2)", 1.5);
+    U.path(svg, "M" + X(xBreak) + "," + ySurf + " L" + X(xBreak + 6) + "," + (ySurf + 40), brk !== null && !a.brkOk ? red : "var(--ink-2)", 1.5);
+    U.line(svg, X(0), ySurf, X(lanes), ySurf, "var(--ink-2)", 1.5);
+    if (brk !== null) {
+      U.el(svg, "circle", { cx: X(xBreak), cy: ySurf, r: 4, fill: a.brkOk ? "var(--dim)" : red });
+      U.line(svg, X(lanes), ySurf + slab + 4, X(lanes), ySurf + slab + 46, "var(--ink-3)", 1, "3 3");
+      U.line(svg, X(xBreak), ySurf + 6, X(xBreak), ySurf + slab + 46, "var(--ink-3)", 1, "3 3");
+      U.dim(svg, X(lanes), ySurf + slab + 40, X(xBreak), ySurf + slab + 40, "break " + fw(brk) + " ft", { dy: 16, size: 11, color: a.brkOk ? undefined : red });
+    }
+    // dimension chain above
+    var yd = 112, segs = [];
+    if (!a.clL && oL > 0) segs.push([-oL, 0, fw(oL) + " ft", lBad]);
+    for (var k = 0; k < p.n && p.n <= 8; k++) segs.push([k * p.lw, (k + 1) * p.lw, fw(p.lw) + " ft", !a.laneOk && !a.met]);
+    if (p.n > 8) segs.push([0, lanes, p.n + " × " + fw(p.lw) + " ft", !a.laneOk && !a.met]);
+    if (oR > 0) segs.push([lanes, lanes + oR, fw(oR) + " ft", rBad]);
+    segs.forEach(function (s, j) {
+      var narrow = (s[1] - s[0]) * sc < 46;
+      U.line(svg, X(s[0]), yd - 8, X(s[0]), ySurf - 2, "var(--ink-3)", 1, "3 3");
+      U.line(svg, X(s[1]), yd - 8, X(s[1]), ySurf - 2, "var(--ink-3)", 1, "3 3");
+      U.dim(svg, X(s[0]), yd, X(s[1]), yd, s[2], { dy: narrow ? (j % 2 ? -18 : -6) : -6, size: narrow ? 10 : 12, color: s[3] ? red : undefined });
+    });
+    // lane labels
+    if (p.n <= 8) for (var m = 0; m < p.n; m++) U.text(svg, X((m + 0.5) * p.lw), ySurf - 10, "lane", { anchor: "middle", size: 10, fill: "var(--ink-3)" });
+    // a missing offset is shown as a red tick
+    if (!a.clL && oL <= 0 && lBad) { U.line(svg, X(0), yd - 10, X(0), ySurf, red, 2.5); U.text(svg, X(0) - 4, yd - 14, "0 ft", { anchor: "end", size: 11, fill: red }); }
+    if (oR <= 0 && rBad) { U.line(svg, X(lanes), yd - 10, X(lanes), ySurf, red, 2.5); U.text(svg, X(lanes) + 4, yd - 14, "0 ft", { size: 11, fill: red }); }
+    // clear travel width
+    var c0 = a.clL ? 0 : -oL - (exLeft ? ex + (a.barL ? 2 : 0) : 0), c1 = lanes + oR + (!exLeft && ex > 0 ? ex + (a.barR ? 2 : 0) : 0);
+    U.line(svg, X(c0), 46, X(c0), yd - 10, "var(--ink-3)", 1, "3 3");
+    U.line(svg, X(c1), 46, X(c1), yd - 10, "var(--ink-3)", 1, "3 3");
+    U.dim(svg, X(c0), 54, X(c1), 54, "clear travel width " + fw(a.ctw) + " ft (" + ftin(a.ctw) + ")" + (a.wide ? " < 12'-4\"" : ""), { dy: -7, size: 12, color: a.wide ? "var(--warn)" : undefined });
+    U.text(svg, 10, 22, F.label + ", " + p.n + (p.n === 1 ? " lane" : " lanes") + " maintained", { size: 12 });
+    U.text(svg, Wd - 10, 22, "looking in the direction of travel", { anchor: "end", size: 11, fill: "var(--ink-3)" });
+
+    function tcb(xa, xb, bad) {
+      var w = xb - xa, h = Math.max(2.67 * sc, 18);
+      U.el(svg, "polygon", { points: [xa, ySurf, xb, ySurf, xb - w * 0.3, ySurf - h, xa + w * 0.3, ySurf - h].join(" "), fill: "var(--ink-3)", stroke: bad ? red : "var(--ink-2)", "stroke-width": bad ? 2.5 : 1 });
+      U.text(svg, (xa + xb) / 2, ySurf - h - 6, "TCB", { anchor: "middle", size: 10, fill: bad ? red : "var(--ink-2)" });
+    }
+    function zone(xa, xb) {
+      U.el(svg, "rect", { x: xa, y: ySurf - 30, width: xb - xa, height: 30, fill: "none", stroke: "var(--ink-3)", "stroke-dasharray": "4 3" });
+      U.text(svg, (xa + xb) / 2, ySurf - 34, "free " + fw(ex) + " ft", { anchor: "middle", size: 10, fill: "var(--ink-3)" });
+    }
+  }
+
+  U.bind(compute);
+})();
+</script>
+</body>
+</html>

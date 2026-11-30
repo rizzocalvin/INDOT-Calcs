@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Construction-Zone Speed</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-root="..">
+<main class="wrap">
+  <h1>Construction-Zone Speed</h1>
+  <p class="lede">Checks the construction-zone design speed against the posted speed (503-3.04(01)), looks up the suggested work-zone and work-site speed limits for freeways and expressways (Figure 503-7A), and works out whether the speed reduction must be made in two stages.</p>
+
+  <div class="calc-grid">
+    <section class="card inputs">
+      <h2>Inputs</h2>
+      <fieldset><legend>Existing road</legend>
+        <div class="field"><label for="posted">Existing posted speed limit</label><select id="posted"></select></div>
+        <div class="field"><label for="method">Facility and construction method<small>Rows of Figure 503-7A</small></label><select id="method"></select></div>
+        <div class="field"><label for="rint">Rural interstate segment?<small>Allows a 15-mph single-step reduction</small></label><select id="rint"><option value="no" selected>No</option><option value="yes">Yes</option></select></div>
+      </fieldset>
+      <fieldset><legend>Project</legend>
+        <div class="field"><label for="len">Work zone length (mi)</label><input id="len" type="number" step="0.1" min="0" value="3"></div>
+        <div class="field"><label for="lc">Lane closure?</label><select id="lc"><option value="yes" selected>Yes</option><option value="no">No</option></select></div>
+      </fieldset>
+      <fieldset><legend>Speeds</legend>
+        <div class="field"><label for="Vcz">Construction-zone design speed</label><select id="Vcz"></select></div>
+        <div class="field"><label for="ws">Proposed work-site speed limit (mph)<small>Optional; blank uses Figure 503-7A</small></label><input id="ws" type="number" step="5" min="0"></div>
+        <div class="field"><label for="op85">85th-percentile operating speed (mph)<small>Optional</small></label><input id="op85" type="number" step="1" min="0"></div>
+      </fieldset>
+    </section>
+    <section class="card">
+      <h2>Results</h2>
+      <div id="results"></div>
+    </section>
+  </div>
+
+  <section class="card diagram">
+    <h2>Diagram: speed profile through the work zone</h2>
+    <svg id="dia" aria-label="Speed limit profile along the corridor"></svg>
+    <div class="cap">Speed limit along the corridor, traffic left to right: posted speed on the approach, the first-stage limit when two stages are needed, the lowest limit through the work area, and the posted speed again after the work zone. The dashed line is the construction-zone design speed and the dotted line is the posted speed minus 10 mph. Lengths are not to scale.</div>
+  </section>
+
+  <section class="card context">
+    <h2>Context and assumptions</h2>
+    <h3>Construction-zone design speed, 503-3.04(01)</h3>
+    <ul>
+      <li>The construction-zone design speed applies to the geometry through the work zone. It is set first; the speed limit is then chosen considering it (and other factors). It is shown on the MOT plan sheets for each phase.</li>
+      <li>It should desirably match or exceed the posted speed before construction, and in general should not be more than 10 mph below it.</li>
+      <li>"If it is necessary to have a speed reduction larger than 10 mph, or 15 mph for a rural interstate segment, the speed reduction must be done in two stages." The IDM example: rural interstate, work-site limit 45 mph, a 55-mph limit by Official Action in advance of the 45-mph area.</li>
+      <li>If the 85th-percentile speed is significantly higher than the posted speed, a higher construction-zone design speed should be considered. The IDM does not define "significantly".</li>
+      <li>Work with the district Traffic Engineer (or the LPA for a local route) to set the design speed. Consider the speed limits of adjacent roads and adjacent work zones for consistency.</li>
+    </ul>
+    <h3>Figure 503-7A, Suggested Temporary Speed Limits for Freeways and Expressways</h3>
+    <ul>
+      <li>WZ = work-zone speed limit, set by Official Action through the district office. WS = work-site speed limit, set under IC 9-21-5-11 and authorized in writing by the District Technical Services or Construction office.</li>
+      <li>Note 1: work-zone limits are recommended only for projects longer than ½ mile; where there is no lane closure, use them only case by case (Construction Memorandum 14-06).</li>
+      <li>Note 2: work-site limits must be at least 10 mph below the maximum speed limit. Reductions greater than 15 mph must be made in two increments (for example 70 to 55 to 45 mph).</li>
+      <li>Note 3: the limit may vary with field conditions such as lane widths and the offsets to TCB and TTM.</li>
+      <li>The figure covers posted speeds of 50 to 70 mph only; other roads and speeds are set project by project with the district.</li>
+    </ul>
+    <h3>Two staging rules</h3>
+    <p>503-3.04(01) requires two stages for a reduction larger than 10 mph (15 mph on a rural interstate segment). Figure 503-7A note 2 requires two increments only for a reduction greater than 15 mph. The page shows both and uses the 503-3.04(01) count for the summary, since it is the stricter rule. Both are applied to the reduction from the posted speed to the lowest limit in the work zone (the proposed work-site limit if entered, otherwise the lowest Figure 503-7A value).</p>
+    <p>Assumptions not from the IDM: the first stage is placed at the posted speed minus the allowed single-step reduction (as in both IDM examples); the IDM does not say what to do when the second step is also larger than that, so the page only flags it.</p>
+    <h3>Work-zone and work-site speed limits, 503-7.01(02)</h3>
+    <ul>
+      <li>The work-zone speed limit should not exceed the construction-zone design speed. A continuous-use work-site limit is based on the same considerations.</li>
+      <li>An intermittent-use work-site limit protects workers and applies only where and while work is in progress and workers are present.</li>
+      <li>A work-zone speed limit sign goes before the construction zone and after each interchange entrance ramp within it; the reduced zone should begin before the expected queue.</li>
+    </ul>
+  </section>
+</main>
+<script src="../data/sources.js"></script>
+<script src="../data/mot.js"></script>
+<script src="../js/calcs.js"></script>
+<script src="../js/calcs-mot.js"></script>
+<script src="../js/help.js"></script>
+<script src="../help/defs-common.js"></script>
+<script src="../help/defs-mot.js"></script>
+<script src="../help/defs-mot-wz-speed.js"></script>
+<script src="../js/steps.js"></script>
+<script src="../data/links.js"></script>
+<script src="../js/refs.js"></script>
+<script src="../js/common.js"></script>
+<script>
+(function () {
+  var U = IDMUI, C = IDMCalc, M = IDM.mot, SP = M.speed;
+  U.page({ section: "mot", title: "Construction-Zone Speed", chapters: ["503"] });
+  U.speedOptions("posted", [30, 35, 40, 45, 50, 55, 60, 65, 70], 65);
+  U.speedOptions("Vcz", [20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70], 55);
+  U.$("method").innerHTML = SP.rows.map(function (r) {
+    return '<option value="' + r.id + '"' + (r.id === "int4c" ? " selected" : "") + ">" + U.esc(r.label) + "</option>";
+  }).join("") + '<option value="other">Other road (not covered by Figure 503-7A)</option>';
+
+  // ---- analysis (no DOM)
+  function analyze(p) {
+    var a = { P: p.P, V: p.V, Vmin: p.P - SP.maxDrop };
+    a.row = p.meth === "other" ? null : C.wzSpeedRow(p.meth);
+    a.col = SP.postedCols.indexOf(p.P);
+    a.cell = a.row && a.col >= 0 ? C.wzSpeedCell(p.meth, p.P) : null;
+    a.na = a.cell === "NA";
+    a.wzTxt = a.cell && !a.na ? a.cell[0] : null;
+    a.wsTxt = a.cell && !a.na ? a.cell[1] : null;
+    a.wzS = C.mph(a.wzTxt); a.wsS = C.mph(a.wsTxt);
+    a.wzQual = a.wzTxt && a.wzS !== null ? a.wzTxt.replace(/^WZ\s*\d+\s*mph\s*/, "") : "";
+    // Figure 503-7A note 1: WZ limits only for projects over 1/2 mile; case by case without a lane closure
+    a.lenOk = isFinite(p.len) ? p.len > SP.wzMinLength : null;
+    // lowest limit in the work zone
+    a.tgt = null; a.tgtSrc = "";
+    if (isFinite(p.ws)) { a.tgt = p.ws; a.tgtSrc = "proposed work-site limit"; }
+    else {
+      var c = [];
+      if (a.wsS !== null) c.push(a.wsS);
+      if (a.wzS !== null && a.lenOk !== false) c.push(a.wzS);
+      if (c.length) { a.tgt = Math.min.apply(null, c); a.tgtSrc = "Figure 503-7A"; }
+    }
+    a.drop = a.tgt !== null ? p.P - a.tgt : NaN;
+    a.t = p.rint ? SP.stageDropRuralInt : SP.stageDrop;
+    function stages(lim) {
+      if (!(a.drop > 0)) return { n: 0, seq: [p.P], lim: lim };
+      if (a.drop <= lim) return { n: 1, seq: [p.P, a.tgt], lim: lim };
+      var f = p.P - lim;
+      return { n: 2, seq: [p.P, f, a.tgt], first: f, second: f - a.tgt, lim: lim };
+    }
+    a.stA = stages(a.t);              // 503-3.04(01)
+    a.stB = stages(SP.twoStepOver);   // Figure 503-7A note 2
+    a.wsOk = isFinite(p.ws) ? p.ws <= p.P - SP.wsMinDrop : null;   // note 2, IC 9-21-5-11
+    a.vDesOk = p.V >= p.P;            // desirable
+    a.vMinOk = p.V >= a.Vmin;         // in general
+    a.wzVOk = a.wzS !== null ? a.wzS <= p.V : null;   // 503-7.01(02) item 1a
+    a.tgtVOk = a.tgt !== null ? a.tgt <= p.V : null;
+    a.opHigh = isFinite(p.op) && p.op > p.P;
+    return a;
+  }
+  // ---- end analysis
+
+  function compute() {
+    var p = { P: U.num("posted"), meth: U.str("method"), len: U.num("len"), lc: U.str("lc") === "yes", rint: U.str("rint") === "yes",
+      V: U.num("Vcz"), ws: U.num("ws"), op: U.num("op85") };
+    var a = analyze(p), P = p.P, V = p.V;
+    var W = IDMSteps.start(), E = IDMSteps.E, out = "", notes = "";
+    var methLabel = a.row ? a.row.label : "Other road (not covered by Figure 503-7A)";
+
+    // ---- tiles
+    var wzDisp, wzUnit = "", wsDisp, wsUnit = "";
+    if (!a.row) { wzDisp = wsDisp = "--"; wzUnit = wsUnit = "not in Fig. 503-7A"; }
+    else if (a.col < 0) { wzDisp = wsDisp = "--"; wzUnit = wsUnit = "Fig. 503-7A covers 50–70 mph"; }
+    else if (a.na) { wzDisp = wsDisp = "NA"; wzUnit = wsUnit = "not applicable"; }
+    else {
+      if (!a.wzTxt) { wzDisp = "None"; wzUnit = "WS only"; }
+      else if (a.wzS === null) { wzDisp = U.esc(a.wzTxt); }
+      else { wzDisp = a.wzS; wzUnit = "mph" + (a.wzQual ? " " + U.esc(a.wzQual) : "") + (a.lenOk === false ? " (not for ≤ ½ mi)" : (!p.lc ? " (case by case)" : "")); }
+      if (!a.wsTxt) { wsDisp = "None"; wsUnit = "WZ only"; }
+      else { wsDisp = a.wsS; wsUnit = "mph"; }
+    }
+    out += U.stats([
+      ["Suggested WZ limit", wzDisp, wzUnit],
+      ["Suggested WS limit", wsDisp, wsUnit],
+      ["Minimum design speed", a.Vmin, "mph (posted − 10)"],
+      ["Reduction steps", a.tgt === null ? "--" : a.stA.n, a.tgt === null ? "no limit to check" : "503-3.04(01)" + (a.stB.n !== a.stA.n ? "; Fig. note 2: " + a.stB.n : "")]
+    ]);
+
+    // ---- messages
+    if (!a.vMinOk) out += U.msg("warn", "The construction-zone design speed (" + V + " mph) is more than 10 mph below the posted speed (" + P + " mph). 503-3.04(01): in general it should not be more than 10 mph lower; agree the design speed with the district Traffic Engineer.");
+    if (a.wsOk === false) out += U.msg("fail", "The proposed work-site limit (" + p.ws + " mph) is not at least 10 mph below the posted speed (" + P + " mph). Figure 503-7A note 2 and IC 9-21-5-11: work-site limits must be at least 10 mph less than the maximum speed limit (" + (P - SP.wsMinDrop) + " mph or lower).");
+    if (a.tgt !== null && a.stA.n === 2) out += U.msg("warn", "The reduction from " + P + " to " + a.tgt + " mph (" + a.drop + " mph) is larger than " + a.t + " mph, so it must be made in two stages (503-3.04(01)): " + a.stA.seq.join(" → ") + " mph." +
+      (a.stA.second > a.t ? " The second step (" + a.stA.second + " mph) is also larger than " + a.t + " mph; the IDM does not cover this case. Consider a higher limit or discuss a further step with the district." : ""));
+    if (a.wzVOk === false) out += U.msg("warn", "The suggested work-zone limit (" + a.wzS + " mph) exceeds the construction-zone design speed (" + V + " mph). 503-7.01(02) item 1a: the work-zone speed limit should not exceed the construction-zone design speed.");
+    if (a.tgtVOk === false && a.tgt !== a.wzS) out += U.msg("warn", "The " + (isFinite(p.ws) ? "proposed work-site" : "suggested work-site") + " limit (" + a.tgt + " mph) exceeds the construction-zone design speed (" + V + " mph). A continuous-use work-site limit is based on the same considerations as a work-zone limit, which should not exceed the design speed (503-7.01(02)).");
+
+    // ---- result details
+    var rows = [
+      ["Construction-zone design speed", V + " mph", "Entered", ""],
+      ["Desirable: match or exceed the posted speed", P + " mph " + (a.vDesOk ? U.badge(true, "Met") : '<span class="badge warn">Below posted</span>'), "503-3.04(01)"],
+      ["Generally not more than 10 mph below posted", "≥ " + a.Vmin + " mph " + U.badge(a.vMinOk, "Met", "Not met"), "503-3.04(01)", "gov"],
+      ["Figure 503-7A row", U.esc(methLabel), a.row && a.col < 0 ? "Posted speed " + P + " mph is outside the figure (50–70 mph)" : ""],
+      ["Suggested work-zone limit (WZ, Official Action)", a.na ? "Not applicable" : (a.wzTxt ? U.esc(a.wzTxt) : "--"), "Figure 503-7A"],
+      ["Suggested work-site limit (WS, IC 9-21-5-11)", a.na ? "Not applicable" : (a.wsTxt ? U.esc(a.wsTxt) : "--"), "Figure 503-7A"]
+    ];
+    if (a.tgt !== null) {
+      rows.push(["Lowest limit in the work zone", a.tgt + " mph", a.tgtSrc]);
+      rows.push(["Reduction from the posted speed", a.drop + " mph", P + " − " + a.tgt]);
+      rows.push(["Stages per 503-3.04(01) (more than " + a.t + " mph → two)", a.stA.n + (a.stA.n ? ": " + a.stA.seq.join(" → ") + " mph" : ""), p.rint ? "Rural interstate segment: 15 mph" : "10 mph (15 mph on a rural interstate segment)", "gov"]);
+      rows.push(["Increments per Figure 503-7A note 2 (more than 15 mph → two)", a.stB.n + (a.stB.n ? ": " + a.stB.seq.join(" → ") + " mph" : ""), "Figure 503-7A note 2"]);
+    }
+    if (isFinite(p.ws)) rows.push(["Proposed work-site limit ≤ posted − 10", p.ws + " mph " + U.badge(a.wsOk, "OK", "Not met"), "Figure 503-7A note 2", "gov"]);
+    if (a.wzS !== null) rows.push(["Work-zone limit ≤ design speed", a.wzS + " ≤ " + V + " mph " + U.badge(a.wzVOk, "OK", "Exceeds"), "503-7.01(02) item 1a"]);
+    out += U.kv(rows);
+
+    // note 1 and other notes
+    if (a.wzTxt && a.wzS !== null) {
+      if (a.lenOk === false) notes += U.msg("info", "Work-zone speed limits are recommended only for projects longer than ½ mile (Figure 503-7A note 1). This project is " + p.len + " mi, so the WZ value is not used" + (a.wsS === null ? " and Figure 503-7A gives no work-site limit for this case; enter a proposed work-site limit if one is needed." : "; the WS value is used."));
+      else if (a.lenOk === null) notes += U.msg("info", "Enter the work zone length: work-zone speed limits are recommended only for projects longer than ½ mile (Figure 503-7A note 1).");
+      if (!p.lc) notes += U.msg("info", "No lane closure: work-zone speed limits should be used only case by case (Figure 503-7A note 1; Construction Memorandum 14-06).");
+    }
+    if (a.na) notes += U.msg("info", "Figure 503-7A marks this combination Not Applicable (no such posted speed for this facility).");
+    if (a.row && a.col < 0) notes += U.msg("info", "Figure 503-7A covers posted speeds of 50 to 70 mph. For " + P + " mph, set the limit project by project with the district traffic office; the design speed and staging checks still apply.");
+    if (!a.row) notes += U.msg("info", "Figure 503-7A covers freeways and expressways only. For other roads, set any reduced limit with the district traffic office; enter a proposed work-site limit to check the 10-mph rule and staging.");
+    if (a.row && a.wzTxt && a.wzS === null) notes += U.msg("info", "Figure 503-7A gives the work-zone limit as \"" + U.esc(a.wzTxt) + "\": decide it with the district for the project.");
+    if (a.tgt !== null && a.stA.n !== a.stB.n) notes += U.msg("info", "The two IDM staging rules differ here: 503-3.04(01) needs " + a.stA.n + (a.stA.n === 1 ? " stage" : " stages") + " (reduction over " + a.t + " mph), while Figure 503-7A note 2 needs " + a.stB.n + (a.stB.n === 1 ? " increment" : " increments") + " (reduction over 15 mph). The page reports the stricter count.");
+    if (a.opHigh) notes += U.msg("info", "The 85th-percentile speed (" + p.op + " mph) is " + (p.op - P) + " mph above the posted speed. 503-3.04(01): if it is significantly higher, a higher construction-zone design speed should be considered." + (p.op > V ? " It is also above the design speed entered (" + V + " mph)." : ""));
+    if (p.rint && a.row && a.row.id.indexOf("int") !== 0) notes += U.msg("info", "Rural interstate segment is selected but the Figure 503-7A row is a non-Interstate highway; the 15-mph single-step rule applies to rural interstate segments only.");
+    notes += U.msg("info", "Figure 503-7A note 3: the limit may vary with field conditions such as lane widths and the offsets to TCB and TTM.");
+    out += notes;
+
+    // Figure 503-7A as a table, chosen cell marked
+    out += "<h3 style='margin-top:14px'>Figure 503-7A</h3>" + figTable(p.meth, a.col);
+
+    // ---- calculation steps
+    W.section("Construction-zone design speed (503-3.04(01))");
+    W.eq({ title: "Lowest design speed in general", ref: "503-3.04(01)", lhs: "V_min", sym: E.row("P", "−", E.c(10)), sub: E.row(E.inp(P, "posted"), "−", E.c(10)), result: E.out(a.Vmin, 0, "mph"), note: "P = existing posted speed limit." });
+    W.check({ title: "Design speed desirably matches or exceeds the posted speed", ref: "503-3.04(01)", lhs: E.row("V_cz", "=", E.inp(V, "Vcz"), E.unit("mph")), op: "≥", rhs: E.row(E.inp(P, "posted"), E.unit("mph")), ok: a.vDesOk, yes: "Desirable", no: "Below posted" });
+    W.check({ title: "Design speed generally not more than 10 mph below posted", ref: "503-3.04(01)", lhs: E.row("V_cz", "=", E.inp(V, "Vcz"), E.unit("mph")), op: "≥", rhs: E.row(E.val(a.Vmin), E.unit("mph")), ok: a.vMinOk });
+    if (a.opHigh) W.check({ title: "85th-percentile speed compared with the posted speed", ref: "503-3.04(01)", lhs: E.row("V_85", "=", E.inp(p.op, "op85"), E.unit("mph")), op: ">", rhs: E.row(E.inp(P, "posted"), E.unit("mph")), ok: null, note: "If significantly higher, consider a higher construction-zone design speed." });
+
+    W.section("Suggested speed limits (Figure 503-7A)");
+    var res = a.na ? E.t("Not applicable") : (a.cell ? E.row(E.t(a.wzTxt || "no WZ"), E.t(";"), E.t(a.wsTxt || "no WS")) : E.t(a.row ? "posted speed not in the figure (50–70 mph)" : "road not covered by the figure"));
+    W.lookup({ title: "Figure 503-7A cell", ref: "Figure 503-7A", html: E.row(E.inp(methLabel, "method"), E.t(","), E.inp(P, "posted"), E.unit("mph")), result: res });
+    if (a.wzS !== null) {
+      if (isFinite(p.len)) W.check({ title: "Project length for a work-zone limit", ref: "Figure 503-7A note 1", lhs: E.row("L", "=", E.inp(p.len, "len"), E.unit("mi")), op: ">", rhs: E.row(E.c("0.5"), E.unit("mi")), ok: a.lenOk, yes: "WZ recommended", no: "WZ not recommended" });
+      W.check({ title: "Work-zone limit not above the design speed", ref: "503-7.01(02) item 1a", lhs: E.row("WZ", "=", E.val(a.wzS), E.unit("mph")), op: "≤", rhs: E.row(E.inp(V, "Vcz"), E.unit("mph")), ok: a.wzVOk });
+    }
+
+    if (a.tgt !== null) {
+      W.section("Speed reduction and staging");
+      W.lookup({ title: "Lowest limit in the work zone", ref: a.tgtSrc === "Figure 503-7A" ? "Figure 503-7A" : "Input", html: isFinite(p.ws) ? E.row(E.t("proposed work-site limit")) : E.t("lowest suggested value used"), result: E.row("S_ws", "=", isFinite(p.ws) ? E.inp(p.ws, "ws") : E.val(a.tgt), E.unit("mph")) });
+      if (isFinite(p.ws)) W.check({ title: "Work-site limit at least 10 mph below the posted speed", ref: "Figure 503-7A note 2", lhs: E.row(E.inp(p.ws, "ws"), E.unit("mph")), op: "≤", rhs: E.row(E.inp(P, "posted"), "−", E.c(10), "=", E.val(P - SP.wsMinDrop), E.unit("mph")), ok: a.wsOk });
+      W.eq({ title: "Speed reduction", ref: "503-3.04(01)", lhs: "Δ", sym: E.row("P", "−", "S_ws"), sub: E.row(E.inp(P, "posted"), "−", isFinite(p.ws) ? E.inp(p.ws, "ws") : E.val(a.tgt)), result: E.out(a.drop, 0, "mph") });
+      W.check({ title: "Single-step reduction limit" + (p.rint ? " (rural interstate segment)" : ""), ref: "503-3.04(01)", lhs: E.row("Δ", "=", E.val(a.drop), E.unit("mph")), op: "≤", rhs: E.row(p.rint ? E.inp(a.t, "rint") : E.c(a.t), E.unit("mph")), ok: a.drop <= a.t, yes: "One step", no: "Two stages", note: a.stA.n === 2 ? "First stage = P − " + a.t + " = " + a.stA.first + " mph, then " + a.tgt + " mph (second step " + a.stA.second + " mph)." : "" });
+      W.check({ title: "Figure 503-7A note 2 increment limit", ref: "Figure 503-7A note 2", lhs: E.row("Δ", "=", E.val(a.drop), E.unit("mph")), op: "≤", rhs: E.row(E.c(15), E.unit("mph")), ok: a.drop <= SP.twoStepOver, yes: "One step", no: "Two increments", note: a.stB.n === 2 ? "Sequence " + a.stB.seq.join(" → ") + " mph." : "" });
+      W.text("Stage sequence used (503-3.04(01)): " + a.stA.seq.join(" → ") + " mph" + (a.stA.n === 2 ? "; first stage at P − " + a.t + " mph (placement as in the IDM examples, not stated as a rule)." : "."));
+    } else W.text(a.row && a.col >= 0 && !a.na ? "No suggested limit applies for this case; enter a proposed work-site limit to check the staging." : "Enter a proposed work-site speed limit to check the 10-mph rule and the staging.");
+    W.end();
+
+    U.$("results").innerHTML = out;
+    draw(a, p);
+  }
+
+  function figTable(meth, col) {
+    var h = '<div class="table-scroll"><table class="kv"><tr><th>Existing facility and construction method</th>' +
+      SP.postedCols.map(function (c, i) { return '<th class="n"' + (i === col ? ' style="color:var(--accent)"' : "") + ">" + c + " mph</th>"; }).join("") + "</tr>";
+    SP.rows.forEach(function (r) {
+      var on = r.id === meth;
+      h += "<tr><td" + (on ? ' style="font-weight:700"' : "") + ">" + U.esc(r.label) + "</td>" + r.cells.map(function (c, i) {
+        var txt = c === "NA" ? "Not applicable" : [c[0], c[1]].filter(Boolean).map(U.esc).join("<br>");
+        var sel = on && i === col;
+        return '<td class="n" style="white-space:normal' + (sel ? ";background:var(--accent-soft);outline:2px solid var(--accent);outline-offset:-2px;font-weight:700" : "") + '">' + txt + "</td>";
+      }).join("") + "</tr>";
+    });
+    return h + "</table></div><p class='src' style='font-size:.8rem;color:var(--ink-3)'>WS = work-site limit (IC 9-21-5-11); WZ = work-zone limit (Official Action); TCB = temporary concrete barrier; TTM = temporary tubular markers; TDSYL = temporary double solid yellow line. The cell used is outlined.</p>";
+  }
+
+  function draw(a, p) {
+    var Wd = 900, H = 300, svg = U.svg("dia", Wd, H);
+    U.defs(svg);
+    var x0 = 64, x1 = 880, top = 40, bot = 210, vLo = 20, vHi = 75, P = p.P;
+    function y(v) { return bot - (Math.min(Math.max(v, vLo), vHi) - vLo) / (vHi - vLo) * (bot - top); }
+    for (var g = 20; g <= 70; g += 10) {
+      U.line(svg, x0, y(g), x1, y(g), "var(--line)", 1);
+      U.text(svg, x0 - 8, y(g) + 4, String(g), { anchor: "end", size: 11, fill: "var(--ink-3)" });
+    }
+    U.text(svg, x0 - 8, top - 18, "mph", { anchor: "end", size: 11, fill: "var(--ink-3)" });
+    U.text(svg, x1, 18, "Traffic →", { anchor: "end", size: 12 });
+    var st = a.tgt !== null ? a.stA : { n: 0, seq: [P] };
+    var lv, names, wds;
+    if (st.n === 2) { lv = [P, st.seq[1], st.seq[2], P]; names = ["Approach (posted)", "First stage (WZ limit)", "Work area", "After the work zone"]; wds = [190, 190, 290, 146]; }
+    else if (st.n === 1) { lv = [P, st.seq[1], P]; names = ["Approach (posted)", "Work zone", "After the work zone"]; wds = [210, 460, 146]; }
+    else { lv = [P, P, P]; names = ["Approach (posted)", "Work zone", "After the work zone"]; wds = [210, 460, 146]; }
+    var xs = [x0];
+    wds.forEach(function (w) { xs.push(xs[xs.length - 1] + w); });
+    var xa = xs[1], xb = xs[xs.length - 2];
+    // design speed and posted − 10 across the work zone
+    U.line(svg, xa, y(a.Vmin), xb, y(a.Vmin), "var(--ink-3)", 1.5, "2 4");
+    U.text(svg, xb - 6, y(a.Vmin) - 6, "posted − 10 = " + a.Vmin + " mph", { anchor: "end", size: 11, fill: "var(--ink-3)" });
+    U.line(svg, xa, y(p.V), xb, y(p.V), "var(--sight)", 2, "9 6");
+    U.text(svg, xb - 6, y(p.V) + 15, "design speed " + p.V + " mph", { anchor: "end", size: 11, fill: "var(--sight)" });
+    // step profile
+    var d = "";
+    for (var i = 0; i < lv.length; i++) {
+      d += (i === 0 ? "M" : "L") + xs[i] + "," + y(lv[i]) + " L" + xs[i + 1] + "," + y(lv[i]) + " ";
+    }
+    var bad = a.wsOk === false || (a.stA.n === 2 && a.stA.second > a.t);
+    U.path(svg, d, bad ? "var(--fail)" : "var(--accent)", 3);
+    for (var j = 0; j < lv.length; j++) {
+      var lab = lv[j] + " mph";
+      if (st.n && j === lv.length - 2) lab = (isFinite(p.ws) ? "WS " : (a.wsS === lv[j] ? "WS " : "WZ ")) + lv[j] + " mph";
+      else if (st.n === 2 && j === 1) lab = "WZ " + lv[j] + " mph";
+      U.text(svg, xs[j] + 8, y(lv[j]) - 8, lab, { size: 12, fill: (bad && j === lv.length - 2) ? "var(--fail)" : "var(--ink)" });
+      U.text(svg, (xs[j] + xs[j + 1]) / 2, bot + 20, names[j], { anchor: "middle", size: 11, fill: "var(--ink-3)" });
+      if (j > 0) U.line(svg, xs[j], top - 6, xs[j], bot + 6, "var(--ink-3)", 1, "4 4");
+    }
+    // drops between levels
+    for (var k = 1; k < lv.length; k++) {
+      var dv = lv[k - 1] - lv[k];
+      if (dv === 0) continue;
+      U.text(svg, xs[k] + (dv > 0 ? -6 : 6), (y(lv[k]) + y(lv[k - 1])) / 2 + 4, (dv > 0 ? "−" : "+") + Math.abs(dv) + " mph", { anchor: dv > 0 ? "end" : "start", size: 11, fill: "var(--dim)" });
+    }
+    U.dim(svg, xa, bot + 44, xb, bot + 44, "reduced speed zone", { dy: 16, size: 11 });
+    if (a.tgt === null) U.text(svg, (xa + xb) / 2, top + 6, "No reduced limit to show: enter a proposed work-site limit.", { anchor: "middle", size: 12, fill: "var(--ink-3)" });
+  }
+
+  U.bind(compute);
+})();
+</script>
+</body>
+</html>

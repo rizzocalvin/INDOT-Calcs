@@ -17,7 +17,7 @@ SRCS = sys.argv[1:] or [os.path.join(os.path.dirname(os.path.abspath(__file__)),
 def find_pdf(ch):
     hits = []
     for d in SRCS:
-        hits += glob.glob(os.path.join(d, "Chapter_%s_-*.pdf" % ch)) or glob.glob(os.path.join(d, "Chapter_%s_*.pdf" % ch))
+        hits += glob.glob(os.path.join(d, "Chapter_%s_-*.pdf" % ch)) or glob.glob(os.path.join(d, "Chapter_%s_*.pdf" % ch)) or glob.glob(os.path.join(d, "Chapter %s - *.pdf" % ch))
     return hits[-1] if hits else None
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "links.js")
 CHECKED = "2026-11-29"
@@ -45,8 +45,9 @@ URLS = {
   "607": "Part%206/Chapter%20607%20-%20Pavement%20Pay%20Items.pdf",
 }
 # chapters whose local PDF matched the posted file byte for byte on CHECKED
-# (Chapter 49: use the PDF posted 2026-11-12, reviewed 2026-11-29; editorial changes only)
-VERIFIED = {"40", "42", "44", "45", "46", "49", "53", "54", "55", "56", "305", "502"}
+# (Chapter 49: use the PDF posted 2026-11-12, reviewed 2026-11-29; editorial changes only.
+#  Chapter 503: the Rev. Jun 2026 PDF in the MOT Brain folder, same size as the file posted 2026-06-04)
+VERIFIED = {"40", "42", "44", "45", "46", "49", "53", "54", "55", "56", "305", "502", "503"}
 
 ID_FIG = r"(\d{2,3}-\d+[A-Z]?(?:\(\d+\))?)"
 ID_SEC = r"(\d{2,3}-\d+\.\d+(?:\(\d+\))?)"

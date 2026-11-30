@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pavement Drop-Off &amp; Temporary Barrier</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-root="..">
+<main class="wrap">
+  <h1>Pavement Drop-Off &amp; Temporary Barrier</h1>
+  <p class="lede">Selects the pavement drop-off treatment from Figure 503-3F (freeways and expressways) or 503-3.05(05) (other highways), then checks a temporary concrete barrier: offset, deflection and anchoring (503-3.05(03)), construction clear zone (Figure 503-3E), flare rate and length (Figure 503-3C) and the end-terminal test level.</p>
+
+  <div class="calc-grid">
+    <section class="card inputs">
+      <h2>Inputs</h2>
+      <fieldset><legend>Drop-off</legend>
+        <div class="field"><label for="fac">Facility</label><select id="fac"><option value="interstate" selected>Interstate</option><option value="fwy">Other freeway or expressway</option><option value="other">Other highway</option></select></div>
+        <div class="field"><label for="h">Drop-off height (in.)</label><input id="h" type="number" step="0.5" min="0" value="8"></div>
+        <div class="field"><label for="d">Distance from the edge of the travel lane to the drop-off (ft)</label><input id="d" type="number" step="0.5" min="0" value="4"></div>
+        <div class="field"><label for="len">Length of the drop-off (ft)<small>For sign and drum counts</small></label><input id="len" type="number" step="100" min="0" value="3000"></div>
+      </fieldset>
+      <fieldset><legend>Speeds</legend>
+        <div class="field"><label for="Vcz">Construction-zone design speed<small>Sets device spacing, clear zone and flare rate</small></label><select id="Vcz"></select></div>
+        <div class="field"><label for="posted">Existing posted speed limit<small>Sets the end-terminal test level</small></label><select id="posted"></select></div>
+      </fieldset>
+      <fieldset><legend>Temporary concrete barrier</legend>
+        <div class="field"><label for="bOff">Offset, travel lane to barrier face (ft)<small>Leave blank if no barrier is planned</small></label><input id="bOff" type="number" step="0.5" min="0" value="2"></div>
+        <div class="field"><label for="behind">Clear distance, back of barrier to the drop-off (ft)<small>Blank: estimated from the distances above</small></label><input id="behind" type="number" step="0.25" min="0" placeholder="estimate"></div>
+        <div class="field"><label for="anch">Anchored barrier?</label><select id="anch"><option value="no" selected>No</option><option value="yes">Yes</option></select></div>
+        <div class="field"><label for="row">Right-of-way where the barrier is flared</label><select id="row"><option value="normal" selected>Not restricted</option><option value="cut">Restricted ROW, cut section</option><option value="fill">Restricted ROW, fill section</option></select></div>
+      </fieldset>
+    </section>
+    <section class="card">
+      <h2>Results</h2>
+      <div id="results"></div>
+    </section>
+  </div>
+
+  <section class="card diagram">
+    <h2>Diagram: cross section at the drop-off</h2>
+    <svg id="dia" aria-label="Cross section of the travel lane, barrier and drop-off"></svg>
+    <div class="cap">Looking along the road. Lateral distances are to scale; the drop-off height is exaggerated and the barrier is drawn with a 2-ft base for illustration (the base width is not from the IDM). The dashed box behind the barrier is the 63-in. dynamic deflection of unanchored INDOT temporary concrete barrier (503-3.05(03) item 3b).</div>
+  </section>
+
+  <section class="card diagram">
+    <h2>Diagram: barrier flare to the construction clear zone (Figure 503-3C)</h2>
+    <svg id="dia2" aria-label="Plan view of a temporary concrete barrier flare"></svg>
+    <div class="cap">Plan view, traffic left to right. The barrier runs parallel at its offset and flares away from traffic at the Figure 503-3C rate until it is outside the construction clear zone. Longitudinal and lateral scales differ so the flare is visible.</div>
+  </section>
+
+  <section class="card context">
+    <h2>Context and assumptions</h2>
+    <h3>Figure 503-3F, Traffic Control for Pavement Drop-Offs (freeways and expressways)</h3>
+    <ul>
+      <li>Height ≤ 3 in.: no channelizing devices required. Over 3 in. to 5 in.: channelizing devices throughout the drop-off (within 18 ft of the travel lane).</li>
+      <li>Over 5 in. to 12 in.: temporary concrete barrier within 4 ft; a 3:1 slope of suitable material compacted to non-movement from over 4 ft to 12 ft; channelizing devices from over 12 ft to 18 ft. Over 12 in.: barrier within 12 ft, channelizing devices from over 12 ft to 18 ft.</li>
+      <li>Notes: (1) W8-17 and W8-17P at the start of the drop-off and at ½-mile intervals; (2) temporary shoulder or a 1:1 or flatter safety wedge on asphalt; (3) a 3:1 compacted slope may be used instead of barrier; (4) no devices needed outside the right-of-way, behind guardrail or curb, or more than 18 ft from the travel lane; (5) any work zone duration.</li>
+      <li>503-3.05(02) item 3: on a freeway or expressway, temporary traffic barrier should be used for continuous drop-offs over 5 in. within 4 ft of the travel lane; on any highway it should be considered for drop-offs over 5 in. close to the travel lane. The IDM does not define "close" for other highways.</li>
+    </ul>
+    <h3>503-3.05(05), Pavement Edge Drop-Off</h3>
+    <p>Avoid a drop-off immediately next to an open lane. Over 3 in., traffic may be shifted away. On a high-speed road where the adjacent lane cannot be closed for an extended time, consider a full-depth shoulder placed to within 3 in. of the pavement before the end of each day (mix from the Pavement Engineering Team; unique special provision). Place drums along the drop-off on the high side where lane width allows, spaced per Figure 503-7F. On multilane divided highways the desirable option is to close the lane next to the drop-off.</p>
+    <h3>Barrier (503-3.04(02) item 7, 503-3.05(03), 503-3.05(04))</h3>
+    <ul>
+      <li>Offset from the edge of the temporary travel lane to the barrier: 2 ft minimum (503-3.04(02) item 7).</li>
+      <li>Unanchored INDOT temporary concrete barrier deflects about 63 in. (NCHRP Report 350 TL-3); anchored barrier can be taken as zero. TTB Type 2 should be anchored where a drop-off is closer to the back of the barrier than the deflection distance. Type 1 (between opposing traffic), Type 3 and Type 4 are not anchored (503-3.05(03) item 3).</li>
+      <li>Construction clear zone, Figure 503-3E: 13 ft (30 to 40 mph), 16 ft (45 to 50), 23 ft (55), 30 ft (60 to 70). Where ROW is restricted, the clear zone in which the barrier is tapered may be 12 ft in cut and 18 ft in fill (note 1). No curve adjustment; a level 2 design exception is needed if it cannot be provided (503-3.05(04) item 1). Speeds below 30 mph are not tabulated.</li>
+      <li>Flare rate, Figure 503-3C: 10:1 (40 mph or less), 12:1 (45), 14:1 (50), 16:1 (55). Above 55 mph the figure gives no rate; Chapter 49 (Figure 49-4F) applies to permanent barrier.</li>
+      <li>If the barrier end cannot be removed from the clear zone, flared outside it on a 10:1 or flatter surface, or tucked behind permanent barrier with 100 ft of overlap, use an energy-absorbing terminal: TL-3 on an interstate or a route with a permanent posted speed of 50 mph or more, TL-2 on a non-interstate route with a construction-zone speed limit of 45 mph or less (503-3.05(03) item 7a).</li>
+    </ul>
+    <h3>Assumptions (not from the IDM)</h3>
+    <ul>
+      <li>Restricted ROW: the page uses the smaller of the Figure 503-3E width and the note 1 width, since note 1 only allows a reduction.</li>
+      <li>When the clear distance behind the barrier is blank, it is estimated as drop-off distance − barrier offset − 2 ft (a typical temporary concrete barrier base; not from the IDM).</li>
+      <li>Terminal test level: on a non-interstate route posted 50 mph or more, the TL-3 rule (permanent posted speed) is applied even if the construction-zone speed limit is 45 mph or less; the 503-3.05(03) item 7a text supports both readings.</li>
+      <li>Device and sign counts are estimates; the INDOT Standard Drawings govern.</li>
+    </ul>
+  </section>
+</main>
+<script src="../data/sources.js"></script>
+<script src="../data/mot.js"></script>
+<script src="../js/calcs.js"></script>
+<script src="../js/calcs-mot.js"></script>
+<script src="../js/help.js"></script>
+<script src="../help/defs-common.js"></script>
+<script src="../help/defs-mot.js"></script>
+<script src="../help/defs-mot-dropoff.js"></script>
+<script src="../js/steps.js"></script>
+<script src="../data/links.js"></script>
+<script src="../js/refs.js"></script>
+<script src="../js/common.js"></script>
+<script>
+(function () {
+  var U = IDMUI, C = IDMCalc, M = IDM.mot;
+  U.page({ section: "mot", title: "Pavement Drop-Off & Temporary Barrier", chapters: ["503"] });
+  var speeds = []; for (var s = 20; s <= 70; s += 5) speeds.push(s);
+  U.speedOptions("Vcz", speeds, 55);
+  U.speedOptions("posted", speeds.filter(function (v) { return v >= 25; }), 65);
+
+  var BASE = 2;                         // drawn / estimated barrier base width, ft (not from the IDM)
+  var DEFL = M.tcbDeflection;           // in.
+  var TNAME = {
+    none: "No channelizing devices required",
+    chan: "Channelizing devices throughout the drop-off",
+    tcb: "Temporary concrete barrier",
+    slope: "3:1 slope of suitable material, compacted to non-movement"
+  };
+  var TSHORT = { none: "None required", chan: "Channelizing devices", tcb: "Temporary barrier", slope: "3:1 compacted slope" };
+
+  function compute() {
+    var fac = U.str("fac"), h = U.num("h"), d = U.num("d"), len = U.num("len");
+    var Vcz = U.num("Vcz"), posted = U.num("posted"), bOff = U.num("bOff"), behindIn = U.num("behind");
+    var anch = U.str("anch") === "yes", row = U.str("row");
+    var W = IDMSteps.start(), E = IDMSteps.E, out = "", rows = [], notes = "";
+    var fwy = fac !== "other";
+    if (!isFinite(h) || !isFinite(d)) {
+      U.$("results").innerHTML = U.msg("info", "Enter the drop-off height and its distance from the travel lane.");
+      W.end("Enter the drop-off height and distance."); draw(null); draw2(null); return;
+    }
+
+    // ---------------------------------------------------------------- treatment
+    var sp = C.wzSpacing(Vcz), code, tShort, tLong, noteNums = [], barrierCall = "no", drums = false;
+    W.section("Drop-off treatment");
+    if (fwy) {
+      var t = C.dropoffTreatment(h, d);
+      code = t.code; noteNums = t.notes.slice();
+      var hLbl = M.dropoff.heights[t.hi].label, dLbl = t.di >= 0 ? M.dropoff.dists[t.di].label : "> 18 ft";
+      tShort = t.di < 0 ? "None (over 18 ft away)" : TSHORT[code];
+      tLong = t.di < 0 ? "No channelizing devices needed: drop-off more than 18 ft from the travel lane (note 4)" : TNAME[code];
+      W.lookup({ title: "Figure 503-3F cell", ref: "Figure 503-3F", gov: true,
+        html: E.row("h", "=", E.inp(h, "h"), E.unit("in."), E.t("→ " + hLbl + ";"), "d", "=", E.inp(d, "d"), E.unit("ft"), E.t("→ " + dLbl)),
+        result: E.t(tLong + (noteNums.length ? " (notes " + noteNums.join(", ") + ")" : "")) });
+      if (code === "tcb") barrierCall = "req";
+      if (code === "chan") drums = true;
+      rows.push(["Figure 503-3F: height " + hLbl + ", distance " + dLbl, tLong, "Figure 503-3F" + (noteNums.length ? ", notes " + noteNums.join(", ") : ""), "gov"]);
+      if (h > 5 && d <= 4) rows.push(["Continuous drop-off over 5 in. within 4 ft", "Temporary traffic barrier should be used", "503-3.05(02) item 3a"]);
+    } else {
+      if (h <= 3) { code = "none"; tShort = "None required"; tLong = "No treatment set by the IDM for 3 in. or less; avoid a drop-off next to an open lane"; }
+      else if (h <= 5) { code = "chan"; tShort = "Shift traffic; drums"; tLong = "Shift traffic away from the drop-off; drums along the high side where lane width allows"; drums = true; }
+      else { code = "tcb"; tShort = "Consider barrier"; tLong = "Temporary traffic barrier should be considered; otherwise shift traffic and place drums"; drums = true; barrierCall = "consider"; }
+      W.lookup({ title: "Other highway: drop-off rules", ref: "503-3.05(05), 503-3.05(02) item 3b", gov: true,
+        html: E.row("h", "=", E.inp(h, "h"), E.unit("in."), E.t(h <= 3 ? "≤ 3 in." : (h <= 5 ? "> 3 in." : "> 5 in."))),
+        result: E.t(tLong) });
+      rows.push(["Other highway, drop-off " + U.fmt(h, 1) + " in.", tLong, h > 5 ? "503-3.05(05); 503-3.05(02) item 3b" : "503-3.05(05)", "gov"]);
+      if (h > 5) notes += U.msg("info", "503-3.05(02) item 3b: on any highway, temporary traffic barrier should be considered for drop-offs over 5 in. close to the travel lane. The IDM does not define \"close\" for other highways (Figure 503-3F uses 4 ft for barrier on freeways)" + (d <= 4 ? "; this drop-off is within 4 ft." : "; this drop-off is " + U.fmt(d, 1) + " ft away."));
+    }
+    // signs (note 1)
+    var nSigns = null;
+    if (noteNums.indexOf(1) >= 0) {
+      if (isFinite(len) && len > 0) {
+        nSigns = C.dropoffSigns(len);
+        W.eq({ title: "Shoulder drop-off signs (W8-17 with W8-17P)", ref: "Figure 503-3F note 1",
+          lhs: "N", sym: E.row(E.fn("floor", E.frac("L", 2640)), "+", 1), sub: E.row(E.fn("floor", E.frac(E.inp(len, "len"), 2640)), "+", 1), result: E.out(nSigns, 0, "signs"),
+          note: "First sign at the start of the drop-off, then every ½ mile (2,640 ft). Count is per direction of traffic passing the drop-off." });
+        rows.push(["W8-17 and W8-17P signs", nSigns + " (start, then every ½ mile)", "Figure 503-3F note 1"]);
+      } else W.text("Enter the drop-off length to count the W8-17 / W8-17P signs (Figure 503-3F note 1).");
+    }
+    // drums
+    var nDrums = null;
+    if (drums && sp) {
+      W.lookup({ title: "Drum spacing along the drop-off (tangent)", ref: "Figure 503-7F; 503-3.05(05)", html: E.row("V_cz", "=", E.inp(Vcz, "Vcz"), E.unit("mph"), E.t("(" + sp.label + ")")), result: E.row("s", "=", E.val(sp.tangent), E.unit("ft")) });
+      if (isFinite(len) && len > 0) {
+        nDrums = C.devicesOver(len, sp.tangent);
+        W.eq({ title: "Drums along the drop-off (estimate)", ref: "Figure 503-7F", lhs: "n", sym: E.row(E.fn("floor", E.frac("L", "s")), "+", 1), sub: E.row(E.fn("floor", E.frac(E.inp(len, "len"), E.val(sp.tangent))), "+", 1), result: E.out(nDrums, 0, "drums") });
+      }
+      rows.push(["Drums on the high side of the drop-off", "spacing " + sp.tangent + " ft max." + (nDrums !== null ? "; about " + nDrums + " drums" : ""), "503-3.05(05); Figure 503-7F (" + sp.label + "); estimate, INDOT Standard Drawings govern"]);
+    }
+    if (fwy && noteNums.length) noteNums.concat([5]).forEach(function (n) { notes += U.msg("info", "Figure 503-3F note " + n + ": " + M.dropoff.notes[n]); });
+    if (h > 3) notes += U.msg("info", "503-3.05(05): over 3 in., traffic may be shifted away from the drop-off. On a high-speed road where the adjacent lane cannot be closed for long, consider a full-depth shoulder placed to within 3 in. of the pavement before the end of each day (pavement section from the Pavement Engineering Team; unique special provision). On a multilane divided highway, closing the lane next to the drop-off is the desirable option.");
+
+    // ---------------------------------------------------------------- clear zone and flare
+    W.section("Construction clear zone and barrier flare");
+    var cz = C.wzClearZone(Vcz), czUse = cz, rest = row !== "normal" ? M.clearZoneRestricted[row] : null;
+    if (cz !== null) {
+      W.lookup({ title: "Construction clear zone width", ref: "Figure 503-3E", html: E.row("V_cz", "=", E.inp(Vcz, "Vcz"), E.unit("mph")), result: E.row("CZ", "=", E.val(cz), E.unit("ft")) });
+      if (rest !== null) {
+        czUse = Math.min(cz, rest);
+        W.lookup({ title: "Restricted right-of-way (" + row + " section)", ref: "Figure 503-3E note 1", html: E.row(E.t("min"), E.p(E.row(E.val(cz), ",", E.c(rest)))), result: E.row("CZ", "=", E.out(czUse, 0, "ft")),
+          note: rest >= cz ? "Note 1 allows a reduction only; " + rest + " ft is not less than " + cz + " ft, so " + cz + " ft is kept (page convention, not from the IDM)." : "Clear zone in which the barrier is tapered." });
+      }
+      rows.push(["Construction clear zone" + (rest !== null && czUse < cz ? " (restricted ROW, " + row + ")" : ""), czUse + " ft" + (rest !== null && czUse < cz ? " (table " + cz + " ft)" : ""), rest !== null && czUse < cz ? "Figure 503-3E note 1" : "Figure 503-3E", "gov"]);
+      var inCz = d < czUse;
+      rows.push(["Drop-off inside the construction clear zone?", inCz ? "Yes (" + U.fmt(d, 1) + " ft &lt; " + czUse + " ft)" : "No", "503-3.05(03) item 2b: TTB Type 2 should be considered for a drop-off inside the construction clear zone"]);
+    } else {
+      W.text("Figure 503-3E starts at 30 mph; no construction clear zone is tabulated for " + Vcz + " mph.");
+      rows.push(["Construction clear zone", "Not tabulated below 30 mph", "Figure 503-3E", "gov"]);
+    }
+    var rate = C.tcbFlareRate(Vcz), Lf = null;
+    if (rate !== null) W.lookup({ title: "Flare rate, temporary concrete barrier", ref: "Figure 503-3C", html: E.row("V_cz", "=", E.inp(Vcz, "Vcz"), E.unit("mph")), result: E.row(E.val(rate), E.t(": 1")) });
+    else W.text("Figure 503-3C gives flare rates up to 55 mph only; no rate for " + Vcz + " mph. Use the manufacturer's or Chapter 49 (Figure 49-4F) guidance with the district.");
+
+    // ---------------------------------------------------------------- barrier
+    var hasB = isFinite(bOff), bOk = null, needAnchor = null, behindUse = null, behindEst = false;
+    if (hasB) {
+      W.section("Temporary concrete barrier" + (barrierCall === "req" ? " (Figure 503-3F treatment)" : barrierCall === "consider" ? " (should be considered)" : " (if used)"));
+      bOk = bOff >= M.widths.barrierOffset;
+      W.check({ title: "Barrier offset from the travel lane", ref: "503-3.04(02) item 7", lhs: E.row("o", "=", E.inp(bOff, "bOff"), E.unit("ft")), op: "≥", rhs: E.row(E.c(M.widths.barrierOffset), E.unit("ft")), ok: bOk });
+      if (isFinite(behindIn)) behindUse = behindIn;
+      else {
+        behindUse = d - bOff - BASE; behindEst = true;
+        W.eq({ title: "Clear distance behind the barrier (estimate)", ref: "not from the IDM", lhs: "c", sym: E.row("d", "−", "o", "−", "b"), sub: E.row(E.inp(d, "d"), "−", E.inp(bOff, "bOff"), "−", E.c(BASE)), result: E.out(behindUse, 2, "ft"),
+          note: "b = 2 ft, a typical temporary concrete barrier base width (not from the IDM). Enter the clear distance to replace this estimate." });
+      }
+      if (behindUse < 0) behindUse = 0;
+      var cIn = behindUse * 12;
+      if (anch) {
+        needAnchor = false;
+        W.lookup({ title: "Deflection, anchored barrier", ref: "503-3.05(03) item 3b", html: E.t("Anchored INDOT temporary concrete barrier"), result: E.row(E.t("deflection ≈"), E.val(0), E.unit("in.")) });
+      } else {
+        needAnchor = cIn < DEFL;
+        W.eq({ title: "Clear distance behind the barrier, in inches", lhs: "c", sym: E.row("c_ft", "×", 12), sub: E.row(behindEst ? E.val(behindUse, 2) : E.inp(behindUse, "behind"), "×", 12), result: E.out(cIn, 1, "in.") });
+        W.check({ title: "Unanchored deflection fits behind the barrier", ref: "503-3.05(03) item 3b", lhs: E.row("c", "=", E.val(cIn, 1), E.unit("in.")), op: "≥", rhs: E.row(E.c(DEFL), E.unit("in.")), ok: !needAnchor, yes: "No anchoring needed", no: "Anchor (TTB Type 2)",
+          note: "63 in. is the dynamic deflection of INDOT's unanchored temporary concrete barrier under NCHRP Report 350 TL-3 (62 mph, 25°)." });
+      }
+      rows.push(["Barrier offset " + U.fmt(bOff, 1) + " ft " + U.badge(bOk, "≥ 2 ft", "&lt; 2 ft"), bOk ? "OK" : "Increase to 2 ft", "503-3.04(02) item 7"]);
+      rows.push(["Clear distance behind the barrier" + (behindEst ? " (estimated)" : ""), U.fmt(behindUse, 2) + " ft = " + U.fmt(behindUse * 12, 0) + " in.", behindEst ? "drop-off distance − offset − 2-ft base (not from the IDM)" : "entered"]);
+      rows.push(["Anchoring", anch ? "Anchored: deflection ≈ 0" : (needAnchor ? "Anchor: drop-off within the 63-in. deflection " + U.badge(false, "", "Anchor") : "Not needed: 63-in. deflection fits " + U.badge(true, "OK")), "503-3.05(03) item 3", "gov"]);
+      if (isFinite(behindIn) && Math.abs(d - bOff - BASE - behindIn) > 1) notes += U.msg("info", "Check the inputs: offset " + U.fmt(bOff, 1) + " ft + clear distance " + U.fmt(behindIn, 2) + " ft implies a barrier base of " + U.fmt(d - bOff - behindIn, 2) + " ft for a drop-off " + U.fmt(d, 1) + " ft from the lane (temporary concrete barrier is typically about 2 ft wide; not from the IDM).");
+      if (d <= bOff) notes += U.msg("warn", "The drop-off (" + U.fmt(d, 1) + " ft) is not behind the barrier face (" + U.fmt(bOff, 1) + " ft). Check the distances.");
+
+      // flare
+      if (rate !== null && czUse !== null) {
+        if (czUse > bOff) {
+          Lf = rate * (czUse - bOff);
+          W.eq({ title: "Flare length to the edge of the construction clear zone", ref: "Figure 503-3C; 503-3.05(04) item 4", gov: true, lhs: "L_f", sym: E.row(E.t("rate"), "×", E.p(E.row("CZ", "−", "o"))), sub: E.row(E.val(rate), "×", E.p(E.row(E.val(czUse), "−", E.inp(bOff, "bOff")))), result: E.out(Lf, 0, "ft") });
+          rows.push(["Flare " + rate + ":1 from " + U.fmt(bOff, 1) + " ft to " + czUse + " ft", U.fmt(Lf, 0) + " ft", "Figure 503-3C; 503-3.05(04) item 4", "gov"]);
+        } else {
+          W.text("The barrier offset is already at or beyond the construction clear zone; no flare is needed to clear it.");
+          rows.push(["Flare", "Not needed: barrier is outside the " + czUse + "-ft clear zone", "503-3.05(04) item 4", "gov"]);
+        }
+      } else rows.push(["Flare", rate === null ? "No Figure 503-3C rate above 55 mph" : "No clear zone tabulated below 30 mph", "Figure 503-3C / 503-3E", "gov"]);
+      // terminal
+      var tl = (fac === "interstate" || posted >= 50) ? "TL-3" : "TL-2";
+      W.lookup({ title: "Energy-absorbing terminal test level (if the end is not flared or tucked)", ref: "503-3.05(03) item 7a",
+        html: E.row(E.t(fac === "interstate" ? "Interstate," : "Non-interstate,"), E.t("posted"), E.inp(posted, "posted"), E.unit("mph")), result: E.out(tl),
+        note: tl === "TL-3" ? "TL-3: interstate, or a route with a permanent posted speed limit of 50 mph or more." : "TL-2: non-interstate route with a construction-zone speed limit of 45 mph or less." });
+      rows.push(["End treatment if the end cannot be flared outside the clear zone or tucked behind permanent barrier (100-ft overlap)", "Energy-absorbing terminal, " + tl, "503-3.05(03) item 7a; 503-3.05(04) item 4"]);
+      if (fac !== "interstate" && posted >= 50) notes += U.msg("info", "Terminal test level: this non-interstate route is posted " + posted + " mph, so the TL-3 rule is applied. If its construction-zone speed limit is 45 mph or less, 503-3.05(03) item 7a can also be read as TL-2; confirm with the district (page convention, not from the IDM).");
+    } else if (barrierCall !== "no") {
+      notes += U.msg("info", "Enter the barrier offset to check the barrier offset, anchoring and flare.");
+    }
+
+    // ---------------------------------------------------------------- output
+    var anchTxt = !hasB ? "—" : anch ? "Anchored" : (needAnchor ? "Required" : "Not needed");
+    out += U.stats([
+      ["Treatment", tShort, ""],
+      ["Construction clear zone", czUse !== null ? String(czUse) : "n/a", czUse !== null ? "ft" : ""],
+      ["Flare rate / length", rate !== null ? rate + ":1" + (Lf !== null ? " / " + U.fmt(Lf, 0) : "") : "n/a", Lf !== null ? "ft" : ""],
+      ["Anchoring", anchTxt, ""]
+    ]);
+    if (barrierCall === "req" && !hasB) out += U.msg("warn", "Figure 503-3F calls for temporary concrete barrier here. Enter the barrier offset to check it.");
+    if (hasB && !bOk) out += U.msg("fail", "Barrier offset " + U.fmt(bOff, 1) + " ft is less than the 2-ft minimum from the edge of the temporary travel lane (503-3.04(02) item 7).");
+    if (hasB && needAnchor) out += U.msg("warn", "The drop-off is " + U.fmt(behindUse * 12, 0) + " in. behind the barrier, inside the 63-in. deflection of unanchored barrier: anchor the barrier (TTB Type 2), or move it so the deflection fits (503-3.05(03) item 3b). TTB Type 1 between opposing traffic is not anchored.");
+    if (hasB && rate === null) out += U.msg("warn", "Figure 503-3C has no flare rate above 55 mph; confirm the flare with the district (Chapter 49, Figure 49-4F, covers permanent barrier) or use an energy-absorbing terminal.");
+    if (cz === null) out += U.msg("warn", "Figure 503-3E does not tabulate a construction clear zone below 30 mph.");
+    out += U.kv(rows);
+    out += notes;
+    if (hasB) out += U.msg("info", "503-3.05(04) item 1: no curve adjustment to the construction clear zone; a level 2 design exception is needed if it cannot be provided.");
+    W.end();
+    U.$("results").innerHTML = out;
+    draw({ h: h, d: d, bOff: hasB ? bOff : null, behind: behindUse, anch: anch, need: needAnchor, cz: czUse, drums: drums && !hasB, code: code });
+    draw2(hasB ? { bOff: bOff, cz: czUse, rate: rate, Lf: Lf } : null);
+  }
+
+  // ---------------------------------------------------------------- cross section
+  function draw(o) {
+    var Wd = 900, Hd = 280, svg = U.svg("dia", Wd, Hd);
+    U.defs(svg);
+    if (!o) { U.text(svg, Wd / 2, Hd / 2, "Enter the drop-off height and distance.", { anchor: "middle", size: 13 }); return; }
+    var lane = 12, d = Math.max(o.d, 0), right = Math.max(d + 6, o.bOff !== null ? o.bOff + BASE + DEFL / 12 + 2 : 0, 10);
+    var x0 = 40, sc = (Wd - 80) / (lane + right), xE = x0 + lane * sc, X = function (ft) { return xE + ft * sc; };
+    var yS = 150, hp = Math.min(Math.max(o.h, 0) * 5, 90), xd = X(d), yB = yS + hp;
+    // ground and pavement
+    U.el(svg, "polygon", { points: [0, yS, xd, yS, xd, yB, Wd, yB, Wd, Hd, 0, Hd].join(" "), fill: "var(--earth)", opacity: 0.45 });
+    U.el(svg, "rect", { x: x0, y: yS, width: lane * sc, height: 14, fill: "var(--road)" });
+    if (xd > xE) U.el(svg, "rect", { x: xE, y: yS, width: xd - xE, height: 14, fill: "var(--road-2)" });
+    U.path(svg, "M0," + yS + " L" + xd + "," + yS + " L" + xd + "," + yB + " L" + Wd + "," + yB, "var(--ink-2)", 2);
+    U.text(svg, (x0 + xE) / 2, yS + 34, "travel lane", { anchor: "middle", size: 12 });
+    U.line(svg, xE, 30, xE, yS, "var(--ink-3)", 1, "4 4");
+    U.text(svg, xE, 24, "edge of travel lane", { anchor: "middle", size: 11 });
+    // drop-off height
+    U.dim(svg, xd + 14, yS, xd + 14, yB, "", {});
+    U.text(svg, xd + 20, (yS + yB) / 2 + 4, "h = " + U.fmt(o.h, 1) + " in.", { size: 12, fill: "var(--dim)" });
+    U.text(svg, xd + 20, (yS + yB) / 2 + 20, "(height exaggerated)", { size: 10 });
+    // distance to drop-off
+    U.dim(svg, xE, 50, xd, 50, "d = " + U.fmt(o.d, 1) + " ft", { dy: -6, size: 12 });
+    U.line(svg, xd, 44, xd, yS, "var(--ink-3)", 1, "4 4");
+    // clear zone marker
+    if (o.cz !== null && o.cz !== undefined) {
+      var xc = X(o.cz);
+      if (xc < Wd - 10) { U.line(svg, xc, 70, xc, yB + 40, "var(--warn)", 1.2, "6 4"); U.text(svg, xc - 4, yB + 54, "construction clear zone " + o.cz + " ft", { anchor: "end", size: 11, fill: "var(--warn)" }); }
+      else U.text(svg, Wd - 10, yB + 54, "construction clear zone " + o.cz + " ft →", { anchor: "end", size: 11, fill: "var(--warn)" });
+    }
+    if (o.bOff !== null) {
+      var xf = X(o.bOff), xb = X(o.bOff + BASE), bh = 60, top = (xf + xb) / 2;
+      U.el(svg, "polygon", { points: [xf, yS, xf + 3, yS - 10, top - 4, yS - bh, top + 4, yS - bh, xb - 3, yS - 10, xb, yS].join(" "), fill: "var(--ink-3)", stroke: "var(--ink-2)", "stroke-width": 1 });
+      U.text(svg, top, yS - bh - 8, "TCB", { anchor: "middle", size: 12 });
+      if (o.anch) { U.line(svg, xf + 6, yS - 6, xf + 6, yS + 12, "var(--ink)", 2); U.line(svg, xb - 6, yS - 6, xb - 6, yS + 12, "var(--ink)", 2); U.text(svg, top, yS + 30, "anchored", { anchor: "middle", size: 11 }); }
+      var xz = xb + (DEFL / 12) * sc, bad = !o.anch && o.need;
+      U.el(svg, "rect", { x: xb, y: yS - bh, width: xz - xb, height: bh, fill: "none", stroke: bad ? "var(--fail)" : "var(--ink-3)", "stroke-width": 1.3, "stroke-dasharray": "6 4" });
+      U.text(svg, (xb + xz) / 2, yS - bh - 8, o.anch ? "63 in. if unanchored" : "63 in. deflection", { anchor: "middle", size: 11, fill: bad ? "var(--fail)" : undefined });
+      U.dim(svg, xE, yS - 20, xf, yS - 20, "", {});
+      U.text(svg, xE - 4, yS - 16, "offset " + U.fmt(o.bOff, 1) + " ft", { anchor: "end", size: 11, fill: "var(--dim)" });
+      if (xd > xb + 2) U.dim(svg, xb, yS - 82, xd, yS - 82, "clear " + U.fmt(o.behind, 2) + " ft", { dy: -6, size: 11, color: bad ? "var(--fail)" : undefined });
+    } else if (o.drums) {
+      var xdr = Math.max(xE + 10, xd - 1.5 * sc);
+      U.el(svg, "rect", { x: xdr - 9, y: yS - 36, width: 18, height: 36, rx: 3, fill: "var(--sight)" });
+      U.el(svg, "rect", { x: xdr - 9, y: yS - 26, width: 18, height: 5, fill: "#fff" });
+      U.el(svg, "rect", { x: xdr - 9, y: yS - 14, width: 18, height: 5, fill: "#fff" });
+      U.text(svg, xdr, yS - 42, "drum (high side)", { anchor: "middle", size: 11 });
+    }
+  }
+
+  // ---------------------------------------------------------------- flare plan
+  function draw2(o) {
+    var Wd = 900, Hd = 260, svg = U.svg("dia2", Wd, Hd);
+    U.defs(svg);
+    if (!o) { U.text(svg, Wd / 2, Hd / 2, "Enter the barrier offset to draw the flare.", { anchor: "middle", size: 13 }); return; }
+    var yE = 190, cz = o.cz !== null && o.cz !== undefined ? o.cz : null, top = Math.max(cz || 0, o.bOff + 2, 4);
+    var ly = 130 / top, Y = function (ft) { return yE - ft * ly; };
+    U.el(svg, "rect", { x: 0, y: yE, width: Wd, height: 50, fill: "var(--road)" });
+    U.line(svg, 0, yE, Wd, yE, "var(--ink-2)", 2);
+    U.text(svg, 14, yE + 30, "Traffic →", { size: 12, fill: "#fff" });
+    U.text(svg, Wd - 10, yE - 6, "edge of travel lane", { anchor: "end", size: 11 });
+    if (cz !== null) { U.line(svg, 0, Y(cz), Wd, Y(cz), "var(--warn)", 1.2, "6 4"); U.text(svg, Wd - 10, Y(cz) - 6, "construction clear zone " + cz + " ft", { anchor: "end", size: 11, fill: "var(--warn)" }); }
+    var xP = 560, yb = Y(o.bOff);
+    U.line(svg, xP, yb, Wd - 20, yb, "var(--accent)", 5);
+    U.dim(svg, Wd - 60, yE, Wd - 60, yb, "", {});
+    U.text(svg, Wd - 66, (yE + yb) / 2 + 4, U.fmt(o.bOff, 1) + " ft", { anchor: "end", size: 11, fill: "var(--dim)" });
+    if (o.Lf !== null && o.Lf > 0) {
+      var x1 = 90, yc = Y(cz);
+      U.line(svg, x1, yc, xP, yb, "var(--accent)", 5);
+      U.el(svg, "circle", { cx: x1, cy: yc, r: 6, fill: "var(--accent)" });
+      U.text(svg, x1, yc - 12, "end of flare", { anchor: "middle", size: 11 });
+      U.line(svg, x1, yc, x1, yE + 6, "var(--ink-3)", 1, "4 4");
+      U.line(svg, xP, yb, xP, yE + 6, "var(--ink-3)", 1, "4 4");
+      U.dim(svg, x1, yE + 22, xP, yE + 22, "flare length " + U.fmt(o.Lf, 0) + " ft", { dy: 16, size: 12, color: "var(--surface)" });
+      U.text(svg, (x1 + xP) / 2, (yc + yb) / 2 - 12, o.rate + ":1", { anchor: "middle", size: 14 });
+    } else {
+      U.line(svg, 60, yb, xP, yb, "var(--accent)", 5);
+      U.text(svg, 300, yb - 12, o.rate === null ? "No Figure 503-3C flare rate above 55 mph" : (cz === null ? "No clear zone tabulated below 30 mph" : "Barrier already outside the clear zone"), { anchor: "middle", size: 12 });
+    }
+    U.text(svg, (xP + Wd) / 2, yb - 10, "temporary concrete barrier", { anchor: "middle", size: 11 });
+  }
+  U.bind(compute);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lane Closure Layout</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-root="..">
+<main class="wrap">
+  <h1>Lane Closure Layout</h1>
+  <p class="lede">Lays out a work-zone lane closure, lane shift, shoulder closure or one-lane, two-way operation: taper length by IMUTCD Table 6B-4 with the speed rules of 503-3.04(03) and the taper types of Figure 503-7D, buffer from IMUTCD Table 6B-2, device spacing from Figure 503-7F, advance warning signs from Figure 503-7B and arrow-board use from 503-7.01(06).</p>
+
+  <div class="calc-grid">
+    <section class="card inputs">
+      <h2>Inputs</h2>
+      <fieldset><legend>Road and speed</legend>
+        <div class="field"><label for="road">Road type</label><select id="road">
+          <option value="freeway" selected>Interstate or other freeway</option>
+          <option value="expressway">Expressway (not a freeway)</option>
+          <option value="rural">Rural highway</option>
+          <option value="urban">Urban street</option>
+        </select></div>
+        <div class="field"><label for="posted">Existing posted speed limit</label><select id="posted"></select></div>
+        <div class="field"><label for="op">Average operating speed (mph, optional)<small>Used only if higher than the taper basis speed</small></label><input id="op" type="number" step="1" min="0" placeholder="blank = not known"></div>
+        <div class="field"><label for="trucks">High truck volumes?<small>Taper speed at least 10 mph higher (503-3.04(03))</small></label><select id="trucks"><option value="no" selected>No</option><option value="yes">Yes</option></select></div>
+      </fieldset>
+      <fieldset><legend>Operation</legend>
+        <div class="field"><label for="opType">Type of operation</label><select id="opType">
+          <option value="merge" selected>Lane closure (merging taper)</option>
+          <option value="shift">Lane shift</option>
+          <option value="shoulder">Shoulder closure</option>
+          <option value="twoway">One-lane, two-way (flagger or signal)</option>
+        </select></div>
+        <div class="field"><label for="W">Width closed or shifted (ft)<small>Lane width for a closure, lateral shift for a shift, shoulder width for a shoulder taper</small></label><input id="W" type="number" step="0.5" min="0" value="12"></div>
+        <div class="field"><label for="lanes">Total lanes, both directions</label><input id="lanes" type="number" step="1" min="2" value="4"></div>
+        <div class="field"><label for="nClosed">Lanes closed<small>Lane closure only</small></label><select id="nClosed"><option value="1" selected>1</option><option value="2">2</option></select></div>
+        <div class="field"><label for="after">Lane width after the shift<small>Lane shift only: sets the stagger</small></label><select id="after"><option value="12" selected>12 ft</option><option value="11">11 ft</option></select></div>
+      </fieldset>
+      <fieldset><legend>Work zone</legend>
+        <div class="field"><label for="Vcz">Construction-zone design speed<small>Sets the device spacing</small></label><select id="Vcz"></select></div>
+        <div class="field"><label for="workLen">Work area length (ft)</label><input id="workLen" type="number" step="50" min="0" value="1000"></div>
+      </fieldset>
+    </section>
+    <section class="card">
+      <h2>Results</h2>
+      <div id="results"></div>
+    </section>
+  </div>
+
+  <section class="card diagram">
+    <h2>Diagram: lane closure layout (plan, one direction)</h2>
+    <svg id="dia" aria-label="Plan view of the work-zone layout from the first advance sign to the end of the downstream taper"></svg>
+    <div class="cap" id="diaCap">Plan view of one direction of travel, traffic left to right. Not to scale.</div>
+  </section>
+
+  <section class="card context">
+    <h2>Context and assumptions</h2>
+    <h3>Taper length (503-3.04(03) item 1, Figure 503-7D, IMUTCD Tables 6B-3 and 6B-4)</h3>
+    <div class="eq">L = W S² / 60 for S of 40 mph or less; L = W S for S of 45 mph or more</div>
+    <ul>
+      <li>W = width of offset (ft); S = speed (mph). Taper by type (Figure 503-7D): merging L, shifting ½ L, shoulder ⅓ L (all minimums), two-way traffic 100 ft, downstream (optional) 100 ft per lane.</li>
+      <li>Interstates and other freeways: the initial merge taper is based on 70 mph regardless of the posted speed; a full 12-ft shift taper should be 420 ft. A shorter merge taper must be based on a lower prevailing operating speed and documented with a level 2 design exception. Other highways use the permanently posted speed in advance of the construction zone. If average operating speeds exceed 70 mph (freeways) or the posted speed (other roads), that speed is used.</li>
+      <li>High truck volumes: consider basing the taper on a speed at least 10 mph above the normal posted speed, particularly for the first taper. Lane-shift and shoulder tapers use the same speeds as merge tapers. Where possible, tapers should not begin in a curve.</li>
+      <li>INDOT Standard Drawing 801-TCDV-03 contains the official minimum taper table; this page uses the IMUTCD formulas, so confirm the lengths against the drawing.</li>
+    </ul>
+    <h3>Staggered lane shifts (503-3.04(03) item 2)</h3>
+    <p>Required on interstates and freeways (INDOT Standard Drawings 801-TCLC) and to be considered on other highways: stagger the start of each temporary edge and lane line by 40 ft line to line when lanes stay 12 ft (12-ft lanes widen to 14 ft through the shift), or 80 ft when lanes go from 12 ft to 11 ft.</p>
+    <h3>Longitudinal buffer (503-3.04(03) item 3, IMUTCD Table 6B-2)</h3>
+    <p>IMUTCD Table 6B-2 (stopping sight distance) is the minimum buffer length. Buffers are required for interstate and freeway lane closures by INDOT Standards; on other highways they should be provided whenever practical and shall be provided for first merges and shifts where the longer, truck-based taper is used. For one-lane, two-way operation, Figure 503-7E (D) shows a buffer on each side of the work area.</p>
+    <h3>Devices, signs and arrow boards</h3>
+    <ul>
+      <li>Figure 503-7F, suggested maximum device spacing by construction-zone design speed: 45 mph or less, 25 ft on tapers and 50 ft on tangents; 50 mph or more, 50 ft and 100 ft. Two-lane, two-way tapers: 10 ft for a 50-ft taper, 20 ft for a 100-ft taper (503-7.02(03)).</li>
+      <li>Advance warning sign sequence (503-7.01(03)): A-B for work on a shoulder or a lane closure on a minor street; A-B-C for one-lane, two-way control, or a lane closure on a highway with four or more lanes or a freeway. Figure 503-7B spacing: A = sign A to the transition, B = sign B to sign A, C = sign C to sign B. Four or more signs are spaced case by case; adjust each location for field conditions.</li>
+      <li>Worksite Added Penalty sign (XW2-6-A or XW2-6), in advance of the first ROAD WORK AHEAD sign: ½ mile on an interstate or other freeway, 500 ft in a rural area, 100 ft on a non-freeway in an urban area (503-7.01(03)).</li>
+      <li>Arrow board (503-7.01(06), Figure 503-7C): should be used on all interstate and freeway lane closures, at the beginning of the merge taper, one per merge taper for a multi-lane closure; elsewhere project by project. Not used to shift multiple lanes, to shift traffic in a two-lane, two-way operation, or with a flagger; caution mode only for shoulder work. Type C on every facility; Type A only below 35 mph; Type B not used by INDOT.</li>
+    </ul>
+    <h3>Assumptions on this page (not from the IDM)</h3>
+    <ul>
+      <li>The buffer is looked up at the taper basis speed without the 10-mph truck add, at the next tabulated speed at or above it. The IMUTCD Table 6B-2 footnote lists the posted speed, the off-peak 85th-percentile speed, or the anticipated operating speed.</li>
+      <li>Lanes per direction are taken as half the total lanes. A double lane closure uses two merge tapers separated by a 2L tangent, as in IMUTCD Figure 6P-37 (TA-37). A lane shift is returned with a ½ L shifting taper; a shoulder closure uses a 100-ft downstream taper.</li>
+      <li>Device counts are an estimate (devices at both ends of each segment, shared ends counted once); the INDOT 801-TCDV Standard Drawings govern. Expressways use the 500-ft penalty-sign distance (the 503-7.01(03) wording for freeways is unclear).</li>
+      <li>Sign distances are theoretical locations; signs are shown for the direction drawn only. One-lane, two-way operation needs the same sequence in the opposing direction.</li>
+    </ul>
+  </section>
+</main>
+<script src="../data/sources.js"></script>
+<script src="../data/mot.js"></script>
+<script src="../js/calcs.js"></script>
+<script src="../js/calcs-mot.js"></script>
+<script src="../js/help.js"></script>
+<script src="../help/defs-common.js"></script>
+<script src="../help/defs-mot.js"></script>
+<script src="../help/defs-mot-lane-closure.js"></script>
+<script src="../js/steps.js"></script>
+<script src="../data/links.js"></script>
+<script src="../js/refs.js"></script>
+<script src="../js/common.js"></script>
+<script>
+(function () {
+  var U = IDMUI, C = IDMCalc, M = IDM.mot;
+  U.page({ section: "mot", title: "Lane Closure Layout", chapters: ["503"] });
+  function range5(a, b) { var r = []; for (var v = a; v <= b; v += 5) r.push(v); return r; }
+  U.speedOptions("posted", range5(25, 70), 55);
+  U.speedOptions("Vcz", range5(20, 70), 55);
+
+  var OPNAME = { merge: "Merging taper", shift: "Shifting taper", shoulder: "Shoulder taper", twoway: "Two-way traffic taper" };
+  var ROADNAME = { freeway: "Interstate or other freeway", expressway: "Expressway", rural: "Rural highway", urban: "Urban street" };
+  function f0(x) { return U.fmt(x, 0); }
+  function sum(a) { return a.reduce(function (s, x) { return s + x; }, 0); }
+
+  function compute() {
+    var road = U.str("road"), posted = U.num("posted"), op = U.num("op"), trucks = U.str("trucks") === "yes";
+    var opType = U.str("opType"), Win = U.num("W"), lanesIn = U.num("lanes"), nSel = U.num("nClosed");
+    var Vcz = U.num("Vcz"), workIn = U.num("workLen"), after = U.num("after");
+    U.$("W").disabled = opType === "twoway";
+    U.$("nClosed").disabled = opType !== "merge";
+    U.$("after").disabled = opType !== "shift";
+
+    var fwy = road === "freeway", out = "", msgs = "";
+    var W = isFinite(Win) && Win > 0 ? Win : NaN;
+    var lanes = isFinite(lanesIn) && lanesIn >= 1 ? Math.round(lanesIn) : NaN;
+    var nClosed = opType === "merge" && nSel === 2 ? 2 : 1;
+    var workLen = isFinite(workIn) && workIn >= 0 ? workIn : 0;
+    var perDir = opType === "twoway" ? 1 : (isFinite(lanes) ? Math.max(1, Math.floor(lanes / 2)) : 2);
+    var E = IDMSteps.E, St = IDMSteps.start();
+
+    if (opType !== "twoway" && !isFinite(W)) {
+      U.$("results").innerHTML = U.msg("fail", "Enter the width closed or shifted (ft) to calculate the taper.");
+      St.end("Enter the width closed or shifted to see the calculation.");
+      draw(null);
+      return;
+    }
+
+    // ---------------------------------------------------------- taper speed and length
+    var ts = C.wzTaperSpeed(fwy ? "freeway" : road, posted, op, trucks);
+    var S = ts.S, low = S < 45;
+    var L = opType === "twoway" ? NaN : C.wzTaperL(W, S);
+    var taper = opType === "twoway" ? M.taper.twoWay : M.taper.factor[opType] * L;
+    var tLab = { merge: "L", shift: "L/2", shoulder: "L/3", twoway: "" }[opType];
+
+    St.section("Taper speed (503-3.04(03) item 1)");
+    St.lookup({ title: "Basis speed", ref: "503-3.04(03) item 1",
+      html: fwy ? E.row(E.t("Interstate or other freeway: 70 mph regardless of the posted"), E.inp(posted, "posted"), E.unit("mph"))
+                : E.row(E.t("permanently posted speed"), "=", E.inp(posted, "posted"), E.unit("mph")),
+      result: E.row("S_0", "=", E.val(fwy ? M.taper.freewaySpeed : posted), E.unit("mph")) });
+    if (isFinite(op)) {
+      St.check({ title: "Average operating speed higher than the basis?", ref: "503-3.04(03) item 1",
+        lhs: E.row(E.inp(op, "op"), E.unit("mph")), op: ">", rhs: E.row(E.val(fwy ? M.taper.freewaySpeed : posted), E.unit("mph")),
+        ok: null, note: ts.why === "operating" ? "Yes: the operating speed is used as the basis, S₀ = " + ts.base + " mph." : "No: the basis speed is kept." });
+    }
+    if (trucks) St.eq({ title: "High truck volumes: speed at least 10 mph higher", ref: "503-3.04(03) item 1", lhs: "S", sym: E.row("S_0", "+", 10),
+      sub: E.row(E.val(ts.base), "+", E.c(M.taper.truckAdd)), result: E.out(S, 0, "mph"),
+      note: "The IDM says this “should be considered”, particularly for the first taper." });
+    else St.lookup({ title: "Taper speed", ref: "503-3.04(03) item 1", html: E.t("no truck add"), result: E.row("S", "=", E.out(S, 0, "mph")) });
+
+    St.section("Taper length (IMUTCD Table 6B-4, Figure 503-7D)");
+    if (opType !== "twoway") {
+      if (low) St.eq({ title: "L for S of 40 mph or less", ref: "IMUTCD Table 6B-4", lhs: "L", sym: E.frac(E.row("W", "·", E.pow("S", 2)), 60),
+        sub: E.frac(E.row(E.inp(W, "W"), "·", E.pow(E.val(S), 2)), 60), result: E.out(L, 1, "ft") });
+      else St.eq({ title: "L for S of 45 mph or more", ref: "IMUTCD Table 6B-4", lhs: "L", sym: E.row("W", "·", "S"),
+        sub: E.row(E.inp(W, "W"), "·", E.val(S)), result: E.out(L, 1, "ft") });
+      if (opType === "merge") St.lookup({ title: "Merging taper", ref: "Figure 503-7D", gov: true, html: E.t("L (min.)"), result: E.row("T", "=", E.out(taper, 0, "ft")) });
+      else St.eq({ title: OPNAME[opType], ref: "Figure 503-7D; 503-3.04(03) item 1", gov: true, lhs: "T",
+        sym: E.row(E.frac(1, opType === "shift" ? 2 : 3), "×", "L"), sub: E.row(E.frac(1, opType === "shift" ? 2 : 3), "×", E.val(L, 1)), result: E.out(taper, 1, "ft"),
+        then: Math.abs(taper - Math.round(taper)) > 1e-9 ? ["shown to the nearest ft", E.out(taper, 0, "ft")] : undefined });
+      if (fwy && opType === "shift" && W === 12) St.check({ title: "Freeway full 12-ft shift taper", ref: "503-3.04(03) item 1",
+        lhs: E.row("T", "=", E.val(taper, 0), E.unit("ft")), op: "≥", rhs: E.row(M.taper.freewayFullShift, E.unit("ft")), ok: taper >= M.taper.freewayFullShift - 0.5 });
+    } else St.lookup({ title: "Two-way traffic taper", ref: "Figure 503-7D", gov: true, html: E.t("one-lane, two-way operation"), result: E.row("T", "=", E.out(taper, 0, "ft")),
+      note: "IMUTCD Table 6B-3 allows 50 ft minimum, 100 ft maximum; Figure 503-7D uses 100 ft." });
+
+    var rows = [];
+    rows.push(["Taper speed S", S + " mph", (ts.why === "freeway" ? "Freeway: 70 mph regardless of the posted speed" : ts.why === "operating" ? "Average operating speed (higher than the basis)" : "Permanently posted speed") + (trucks ? " + 10 mph for high truck volumes" : "") + "; 503-3.04(03) item 1"]);
+    if (opType !== "twoway") rows.push(["L = " + (low ? "W·S²/60" : "W·S") + " = " + (low ? U.fmt(W, 1) + " × " + S + "² / 60" : U.fmt(W, 1) + " × " + S), U.fmt(L, 0) + " ft", "IMUTCD Table 6B-4"]);
+    rows.push([OPNAME[opType] + (tLab && tLab !== "L" ? " = " + tLab : ""), f0(taper) + " ft", "Figure 503-7D" + (opType === "shoulder" ? "; 503-3.04(03) item 1 (1/3 L)" : ""), "gov"]);
+
+    // ---------------------------------------------------------- double lane closure
+    var tangent2 = 0;
+    if (opType === "merge" && nClosed === 2) {
+      tangent2 = 2 * L;
+      St.eq({ title: "Tangent between the two merge tapers", ref: "IMUTCD Figure 6P-37 (TA-37)", lhs: "T_2L", sym: E.row(2, "×", "L"), sub: E.row(2, "×", E.val(L, 1)), result: E.out(tangent2, 0, "ft"),
+        note: "Not from the IDM: the IMUTCD typical application for a double lane closure; confirm with the INDOT Standard Drawings." });
+      rows.push(["Second merge taper, after a 2L tangent", f0(L) + " ft taper + " + f0(tangent2) + " ft tangent", "IMUTCD Figure 6P-37 (not from the IDM)"]);
+    }
+
+    // ---------------------------------------------------------- buffer
+    var buf = C.wzBuffer(ts.base), bufLen = buf ? buf.L : NaN;
+    var bufStatus;
+    if (opType === "twoway") bufStatus = "Each side of the work area (Figure 503-7E D); " + (fwy ? "required" : "whenever practical") + " (503-3.04(03) item 3)";
+    else if (opType === "shoulder") bufStatus = "Optional for a shoulder closure (503-3.04(03) item 3 covers lane closures, merges and shifts)";
+    else if (fwy && opType === "merge") bufStatus = "Required for interstate and freeway lane closures (INDOT Standards; 503-3.04(03) item 3)";
+    else if (trucks) bufStatus = "Shall be provided: first merge or shift where the longer truck-based taper is used (503-3.04(03) item 3)";
+    else if (fwy) bufStatus = "Should be provided (required for freeway lane closures; confirm for shifts with the 801-TCLC drawings)";
+    else bufStatus = "Should be provided whenever practical (503-3.04(03) item 3)";
+    St.section("Longitudinal buffer (503-3.04(03) item 3)");
+    if (buf) St.lookup({ title: "Minimum buffer = stopping sight distance", ref: "IMUTCD Table 6B-2", gov: true,
+      html: E.row("S_0", "=", E.val(ts.base), E.unit("mph"), E.t(buf.V !== ts.base ? "→ table row " + buf.V + " mph" : "")), result: E.row(E.t("buffer"), "=", E.out(bufLen, 0, "ft")),
+      note: "Looked up at the basis speed without the truck add, at the next tabulated speed at or above it (not from the IDM). " + bufStatus + "." });
+    else St.text("The basis speed " + ts.base + " mph is above IMUTCD Table 6B-2 (75 mph maximum); the buffer is not calculated.");
+    rows.push(["Longitudinal buffer" + (opType === "twoway" ? " (each side)" : ""), buf ? f0(bufLen) + " ft" : "--", "IMUTCD Table 6B-2 at " + (buf ? buf.V : ts.base) + " mph. " + bufStatus, "gov"]);
+    if (!buf) msgs += U.msg("warn", "The buffer speed (" + ts.base + " mph) is above IMUTCD Table 6B-2, which ends at 75 mph. Set the buffer with the district.");
+    var bufUse = buf ? bufLen : 0;
+
+    // ---------------------------------------------------------- downstream taper
+    var down, downLab, downSrc;
+    if (opType === "merge") { down = M.taper.downstreamPerLane * nClosed; downLab = "Downstream taper (optional), 100 ft per lane"; downSrc = "Figure 503-7D"; }
+    else if (opType === "shoulder") { down = M.taper.downstreamPerLane; downLab = "Downstream taper (optional)"; downSrc = "Figure 503-7D, taken as one lane (not from the IDM)"; }
+    else if (opType === "shift") { down = taper; downLab = "Shift back to the normal alignment (½ L)"; downSrc = "IMUTCD Table 6B-3 shifting taper; assumes traffic returns after the work area"; }
+    else { down = M.taper.twoWay; downLab = "Taper at the far end"; downSrc = "Figure 503-7E (D)"; }
+    if (opType === "merge") St.eq({ title: "Downstream taper (optional)", ref: "Figure 503-7D", lhs: "T_d", sym: E.row(E.c(100) + E.unit("ft/lane"), "×", "n"), sub: E.row(100, "×", E.inp(nClosed, "nClosed")), result: E.out(down, 0, "ft") });
+    else St.lookup({ title: downLab, ref: downSrc.split(";")[0].replace(/,.*$/, ""), html: E.t(opType === "shift" ? "½ L" : "fixed length"), result: E.row("T_d", "=", E.out(down, 0, "ft")) });
+    rows.push([downLab, f0(down) + " ft", downSrc]);
+
+    // ---------------------------------------------------------- stagger (lane shift)
+    if (opType === "shift") {
+      var stag = after === 11 ? M.taper.stagger.to11 : M.taper.stagger.same, nLines = perDir + 1;
+      St.section("Staggered lane shift (503-3.04(03) item 2)");
+      St.lookup({ title: "Stagger, line to line", ref: "503-3.04(03) item 2", html: E.row(E.t("12 ft →"), E.inp(after + " ft", "after")), result: E.row(E.out(stag, 0, "ft")),
+        note: (fwy ? "Required on interstates and freeways (Standard Drawings 801-TCLC)." : "Consider on this road; required on interstates and freeways.") });
+      St.eq({ title: "Last line start after the first", ref: "503-3.04(03) item 2", lhs: E.t("offset"), sym: E.row(E.p(E.row("n_lines", "−", 1)), "×", E.t("stagger")),
+        sub: E.row(E.p(E.row(E.val(nLines), "−", 1)), "×", E.val(stag)), result: E.out((nLines - 1) * stag, 0, "ft"),
+        note: "n_lines = edge and lane lines of the " + perDir + " shifted lane" + (perDir === 1 ? "" : "s") + " (half the total lanes; not from the IDM)." });
+      rows.push(["Staggered shift: line-to-line stagger", stag + " ft (" + nLines + " lines, last starts " + (nLines - 1) * stag + " ft after the first)",
+        (after === 11 ? "12 ft to 11 ft lanes" : "Lanes stay 12 ft (14 ft through the shift)") + "; " + (fwy ? "required on interstates and freeways" : "consider on this road") + "; 503-3.04(03) item 2"]);
+      if (fwy) msgs += U.msg("info", "Staggered shift required on interstates and freeways: start each temporary edge and lane line " + stag + " ft after the previous one (503-3.04(03) item 2; INDOT Standard Drawings 801-TCLC).");
+    }
+
+    // ---------------------------------------------------------- device spacing and counts
+    var spc = C.wzSpacing(Vcz), spTan = spc.tangent, spT = opType === "twoway" ? M.spacingTwoWay[1][1] : spc.taper;
+    St.section("Channelizing devices (Figure 503-7F)");
+    St.lookup({ title: "Suggested maximum spacing", ref: "Figure 503-7F", html: E.row("V_cz", "=", E.inp(Vcz, "Vcz"), E.unit("mph"), E.t("(" + spc.label + ")")),
+      result: E.row(E.t("taper"), E.val(spc.taper), E.unit("ft"), E.t(", tangent"), E.out(spTan, 0, "ft")) });
+    if (opType === "twoway") St.lookup({ title: "Two-lane, two-way taper spacing", ref: "503-7.02(03)", html: E.row(E.t("100-ft taper")), result: E.row(E.out(spT, 0, "ft")) });
+    // device segments: [name, length, spacing]
+    var dseg = [];
+    if (opType === "merge") {
+      dseg.push(["merge taper", taper, spT]);
+      if (nClosed === 2) { dseg.push(["2L tangent", tangent2, spTan]); dseg.push(["second merge taper", L, spT]); }
+      dseg.push(["buffer + work area", bufUse + workLen, spTan]);
+      dseg.push(["downstream taper", down, spT]);
+    } else if (opType === "shift") {
+      dseg.push(["shifting taper", taper, spT]); dseg.push(["buffer + work area", bufUse + workLen, spTan]); dseg.push(["shift back", down, spT]);
+    } else if (opType === "shoulder") {
+      dseg.push(["shoulder taper", taper, spT]); dseg.push(["buffer + work area", bufUse + workLen, spTan]); dseg.push(["downstream taper", down, spT]);
+    } else {
+      dseg.push(["approach taper", taper, spT]); dseg.push(["buffer + work area + buffer", 2 * bufUse + workLen, spTan]); dseg.push(["far-end taper", down, spT]);
+    }
+    var counts = dseg.map(function (d) { return C.devicesOver(d[1], d[2]); });
+    var used = counts.filter(function (n) { return n > 0; }).length;
+    var nDev = sum(counts) - Math.max(0, used - 1);
+    dseg.forEach(function (d, i) {
+      if (!(d[1] > 0)) return;
+      St.eq({ title: "Devices on the " + d[0], ref: "estimate", lhs: "N", sym: E.row(E.fn("floor", E.frac(E.t("length"), E.t("spacing"))), "+", 1),
+        sub: E.row(E.fn("floor", E.frac(E.val(d[1], 0), E.val(d[2]))), "+", 1), result: E.out(counts[i], 0) });
+    });
+    St.eq({ title: "Devices, total (estimate)", ref: "INDOT 801-TCDV drawings govern", lhs: "N", sym: E.row("ΣN", "−", E.t("shared ends")),
+      sub: E.row(E.val(sum(counts)), "−", E.val(Math.max(0, used - 1))), result: E.out(nDev, 0, "devices"), note: "Devices along one line of the closure; both ends of each segment counted, shared ends once." });
+    rows.push(["Device spacing, taper / tangent", spT + " ft / " + spTan + " ft", "Figure 503-7F at " + Vcz + " mph" + (opType === "twoway" ? "; 20 ft for a 100-ft two-way taper (503-7.02(03))" : "")]);
+    rows.push(["Channelizing devices (estimate)", "about " + nDev, dseg.filter(function (d) { return d[1] > 0; }).map(function (d, i) { return d[0] + " " + f0(d[1]) + " ft @ " + d[2]; }).join("; ") + ". Estimate; INDOT Standard Drawings 801-TCDV govern"]);
+
+    // ---------------------------------------------------------- advance warning signs and penalty sign
+    var seq = C.wzSignSequence(opType, road, lanes), tab = C.wzSignTable(road, posted);
+    var letters = seq.seq.split("-"), cum = 0;
+    var signs = letters.map(function (k) { cum += tab[k]; return { k: k, d: tab[k], cum: cum }; });
+    var adv = cum;
+    var penKey = fwy ? "freeway" : (road === "urban" ? "urban" : "rural"), pen = M.penaltySign[penKey];
+    St.section("Advance warning signs (503-7.01(03), Figure 503-7B)");
+    St.lookup({ title: "Sign sequence", ref: "503-7.01(03)", html: E.t({ merge: "Lane closure", shift: "Lane shift", shoulder: "Shoulder closure", twoway: "One-lane, two-way" }[opType] + ", " + ROADNAME[road] + (isFinite(lanes) ? ", " + lanes + " lanes" : "")), result: E.row(E.out(seq.seq)), note: seq.why });
+    St.lookup({ title: "Distance between signs", ref: "Figure 503-7B", html: E.t(tab.label), result: E.row(E.t("A"), E.val(tab.A), E.t(", B"), E.val(tab.B), E.t(", C"), E.val(tab.C), E.unit("ft")) });
+    St.eq({ title: "Advance warning area (first sign to the start of the taper)", ref: "Figure 503-7B", lhs: E.t("AWA"),
+      sym: E.row.apply(null, letters.reduce(function (a, k, i) { return i ? a.concat(["+", k]) : [k]; }, [])),
+      sub: E.row.apply(null, signs.reduce(function (a, s, i) { return i ? a.concat(["+", E.val(s.d)]) : [E.val(s.d)]; }, [])), result: E.out(adv, 0, "ft") });
+    St.lookup({ title: "Worksite Added Penalty sign ahead of the first ROAD WORK AHEAD sign", ref: "503-7.01(03)", html: E.t(fwy ? "interstate or other freeway" : road === "urban" ? "non-freeway, urban" : road === "expressway" ? "expressway (rural value used)" : "rural"),
+      result: E.row(E.out(pen, 0, "ft")) });
+
+    var signRows = signs.slice().reverse().map(function (s) {
+      return [s.k === letters[letters.length - 1] ? "Sign " + s.k + " (first; ROAD WORK AHEAD)" : "Sign " + s.k, f0(s.d) + " ft", f0(s.cum) + " ft"];
+    });
+    signRows.unshift(["Worksite Added Penalty (XW2-6-A or XW2-6)", f0(pen) + " ft before the first sign", f0(adv + pen) + " ft"]);
+
+    // ---------------------------------------------------------- arrow board
+    var ab, abDraw = "none";
+    var abType = posted < 35 ? "Type C (Type A allowed below 35 mph; Type B not used by INDOT)" : "Type C (Type B not used by INDOT; Type A only below 35 mph)";
+    if (opType === "merge") {
+      if (fwy) { ab = "Required: " + nClosed + " arrow board" + (nClosed > 1 ? "s, one at the beginning of each merge taper" : " at the beginning of the merge taper") + "; " + abType; abDraw = "merge"; }
+      else { ab = "Project by project" + (lanes >= 4 && nClosed > 1 ? " (consider for a double-lane closure)" : "") + "; if used, at the beginning of each merge taper; " + abType; abDraw = "merge-opt"; }
+    } else if (opType === "shift") {
+      ab = perDir > 1 ? "Do not use: an arrow board should not be used to laterally shift multiple lanes (503-7.01(06) item 6)" : "Project by project; if used, flashing or sequential arrow mode for a lane shift (503-7.01(06) item 1a)";
+    } else if (opType === "shoulder") { ab = "If used, flashing caution mode only (503-7.01(06) item 4)"; abDraw = "caution"; }
+    else ab = "Not used: not with a flagger (item 5) and not to shift traffic in a two-lane, two-way operation (item 3); 503-7.01(06)";
+    rows.push(["Arrow board", ab, "503-7.01(06), Figure 503-7C"]);
+
+    // ---------------------------------------------------------- work-zone segments and total length
+    var wz = [];
+    if (opType === "merge") {
+      wz.push({ k: "taper", len: taper, lab: "L = " + f0(taper) + " ft" });
+      if (nClosed === 2) { wz.push({ k: "tan", len: tangent2, lab: "2L = " + f0(tangent2) + " ft" }); wz.push({ k: "taper2", len: L, lab: "L = " + f0(L) + " ft" }); }
+    } else wz.push({ k: "taper", len: taper, lab: (tLab ? tLab + " = " : "") + f0(taper) + " ft" });
+    if (bufUse > 0) wz.push({ k: "buffer", len: bufUse, lab: "buffer " + f0(bufUse) + " ft" });
+    wz.push({ k: "work", len: workLen, lab: "work area " + f0(workLen) + " ft" });
+    if (opType === "twoway" && bufUse > 0) wz.push({ k: "buffer2", len: bufUse, lab: "buffer " + f0(bufUse) + " ft" });
+    wz.push({ k: "down", len: down, lab: (opType === "shift" ? "L/2 = " : "") + f0(down) + " ft" });
+    var wzLen = sum(wz.map(function (s) { return s.len; }));
+    var total = pen + adv + wzLen;
+
+    St.section("Total length");
+    St.eq({ title: "Penalty sign to the end of the " + (opType === "shift" ? "shift back" : "downstream taper"), ref: "this page", gov: true, lhs: E.t("total"),
+      sym: E.row.apply(null, ["P", "+", "AWA"].concat([].concat.apply([], wz.map(function (s) { return ["+", { taper: "T", tan: "T_2L", taper2: "L", buffer: "B", work: "W_a", buffer2: "B", down: "T_d" }[s.k]]; })))),
+      sub: E.row.apply(null, [E.val(pen), "+", E.val(adv)].concat([].concat.apply([], wz.map(function (s) { return ["+", s.k === "work" ? E.inp(workLen, "workLen") : E.val(s.len, 0)]; })))),
+      result: E.out(total, 0, "ft"), note: "P = penalty-sign distance, AWA = advance warning area, B = buffer, W_a = work area." });
+
+    rows.push(["Advance warning area (first sign to the taper)", f0(adv) + " ft", "Figure 503-7B, sequence " + seq.seq]);
+    rows.push(["Worksite Added Penalty sign ahead of the first sign", f0(pen) + " ft", (fwy ? "½ mile on an interstate or other freeway" : road === "urban" ? "100 ft, non-freeway in an urban area" : road === "expressway" ? "500 ft (rural value used for an expressway; not stated by the IDM)" : "500 ft, rural") + "; required where the work zone occupies or is adjacent to travel lanes for one hour or more; 503-7.01(03)"]);
+    rows.push(["Total length, penalty sign to the end of the " + (opType === "shift" ? "shift back" : "downstream taper"), f0(total) + " ft (" + U.fmt(total / 5280, 2) + " mi)", "Sum of the segments above", "gov"]);
+
+    // ---------------------------------------------------------- messages
+    if (opType === "merge" && isFinite(lanes) && perDir < nClosed + 1)
+      msgs += U.msg("warn", "With " + lanes + " lanes (" + perDir + " per direction), closing " + nClosed + " lane" + (nClosed > 1 ? "s" : "") + " leaves no open lane in that direction. Use one-lane, two-way operation, a crossover or a detour.");
+    if (isFinite(Vcz) && isFinite(posted) && Vcz < posted - M.speed.maxDrop)
+      msgs += U.msg("warn", "The construction-zone design speed (" + Vcz + " mph) is more than 10 mph below the posted speed (" + posted + " mph). 503-3.04(01): it should generally be no more than 10 mph below.");
+    if (opType === "shift" && perDir > 1) msgs += U.msg("info", "Arrow board: not to be used to laterally shift multiple lanes (503-7.01(06) item 6).");
+    if (fwy && opType === "merge") msgs += U.msg("info", "Freeway merge tapers are based on 70 mph regardless of the posted speed. A shorter merge taper must be based on a lower prevailing operating speed and documented with a level 2 design exception (503-3.04(03) item 1).");
+    if (opType === "twoway") msgs += U.msg("info", "One-lane, two-way operation: provide the same advance signing for the opposing direction. Flagger or temporary signal: see the Temporary Signal Timing page for signal timing (503-7.04(02)).");
+    msgs += U.msg("info", "Taper lengths use the IMUTCD Table 6B-4 formulas. Confirm against the taper table in INDOT Standard Drawing 801-TCDV-03, which governs.");
+    if (workLen === 0) msgs += U.msg("info", "No work area length entered; it is taken as 0 ft.");
+
+    out += U.stats([
+      [OPNAME[opType], f0(taper), "ft"],
+      ["Buffer" + (opType === "twoway" ? " (each side)" : ""), buf ? f0(bufLen) : "--", buf ? "ft" : ""],
+      ["Device spacing, taper / tangent", spT + " / " + spTan, "ft"],
+      ["Advance warning area", f0(adv), "ft"],
+      ["Total length", f0(total), "ft"]
+    ]);
+    out += U.kv(rows);
+    out += "<h3 style='margin-top:14px'>Advance signs (sequence " + seq.seq + ")</h3>";
+    out += U.table(["Sign", "Spacing", "Distance to the start of the taper"], signRows);
+    out += msgs;
+    St.end();
+    U.$("results").innerHTML = out;
+
+    // ---------------------------------------------------------- diagram data
+    var segs = [{ k: "pen", len: pen, lab: f0(pen) + " ft", grp: "adv" }];
+    signs.slice().reverse().forEach(function (s) { segs.push({ k: s.k, len: s.d, lab: s.k + " = " + f0(s.d) + " ft", grp: "adv" }); });
+    wz.forEach(function (s) { s.grp = "wz"; segs.push(s); });
+    draw({ opType: opType, n: opType === "twoway" ? 2 : Math.min(Math.max(perDir, nClosed + (opType === "merge" ? 1 : 0)), 4), nClosed: nClosed, W: W,
+      segs: segs, letters: letters.slice().reverse(), adv: adv, total: total, abDraw: abDraw, spT: spT, spTan: spTan, stag: opType === "shift" ? (after === 11 ? 80 : 40) : 0 });
+  }
+
+  // ------------------------------------------------------------ diagram
+  // Plan view of one direction (traffic left to right; the right side of the road is at the bottom).
+  // Longitudinal layout is piecewise: each segment gets a minimum width for its label plus a share
+  // proportional to the square root of its length, so a short taper is visible next to long sign spacings.
+  function draw(p) {
+    var Wd = 900, H = 310, svg = U.svg("dia", Wd, H), cap = U.$("diaCap");
+    var defs = U.defs(svg);
+    var pat = U.el(defs, "pattern", { id: "lc-hatch", width: 7, height: 7, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+    U.el(pat, "rect", { x: 0, y: 0, width: 7, height: 7, fill: "var(--road-2)" });
+    U.el(pat, "line", { x1: 0, y1: 0, x2: 0, y2: 7, stroke: "var(--ink-3)", "stroke-width": 2.5 });
+    if (!p) { U.text(svg, Wd / 2, H / 2, "Enter the width closed or shifted to draw the layout.", { anchor: "middle", size: 13 }); return; }
+
+    var segs = p.segs, xL = 46, xR = Wd - 34, avail = xR - xL;
+    var mins = segs.map(function (s) { return s.lab.length * 6.6 + 12; });
+    var sumMin = sum(mins);
+    if (sumMin > avail * 0.9) { var f = avail * 0.9 / sumMin; mins = mins.map(function (m) { return m * f; }); sumMin = avail * 0.9; }
+    var sq = segs.map(function (s) { return Math.sqrt(Math.max(s.len, 1)); }), kq = (avail - sumMin) / sum(sq);
+    var xs = [xL];
+    segs.forEach(function (s, i) { xs.push(xs[i] + mins[i] + kq * sq[i]); });
+    function idx(k) { for (var i = 0; i < segs.length; i++) if (segs[i].k === k) return i; return -1; }
+    function x0(k) { var i = idx(k); return i < 0 ? null : xs[i]; }
+    function x1(k) { var i = idx(k); return i < 0 ? null : xs[i + 1]; }
+    // x for a distance d (ft) from the start of the taper, through the work-zone segments
+    var iT = idx("taper");
+    function xAt(d) {
+      for (var i = iT; i < segs.length; i++) {
+        var s = segs[i];
+        if (d <= s.len + 1e-9 || i === segs.length - 1) return xs[i] + (s.len > 0 ? Math.min(d / s.len, 1) : 0) * (xs[i + 1] - xs[i]);
+        d -= s.len;
+      }
+      return xs[segs.length];
+    }
+
+    var lw = 20, n = p.n, y0 = 110, yB = y0 + n * lw;
+    var xt = x0("taper"), xe = x1("taper"), xd0 = x0("down"), xd1 = x1("down");
+    var op = p.opType, shPx = 10;
+    if (op === "shoulder") shPx = Math.min(Math.max(p.W / 12 * lw, 8), 30);
+    var wPx = op === "shift" ? Math.min(Math.max(p.W / 12 * lw, 6), 1.5 * lw) : 0;
+
+    // pavement and shoulders
+    U.el(svg, "rect", { x: 0, y: y0 - 8 - wPx, width: Wd, height: 8 + wPx, fill: "var(--road-2)" });
+    U.el(svg, "rect", { x: 0, y: yB, width: Wd, height: shPx, fill: "var(--road-2)" });
+    var bound = []; // closed-side boundary of the open travel way, as [x, y] points (devices go along it)
+    if (op === "shift") {
+      var top = function (yy) { return [[0, yy], [xt, yy], [xe, yy - wPx], [xd0, yy - wPx], [xd1, yy], [Wd, yy]]; };
+      var tPts = top(y0), bPts = top(yB);
+      U.el(svg, "polygon", { points: tPts.concat(bPts.slice().reverse()).map(function (q) { return q.join(","); }).join(" "), fill: "var(--road)" });
+      for (var i = 0; i <= n; i++) {
+        var pl = top(y0 + i * lw).map(function (q) { return q.join(","); }).join(" ");
+        var edge = i === 0 || i === n;
+        U.el(svg, "polyline", { points: pl, fill: "none", stroke: edge ? "var(--ink-2)" : "#fff", "stroke-width": edge ? 1.5 : 2, "stroke-dasharray": edge ? "none" : "14 10" });
+      }
+      U.el(svg, "rect", { x: x0("work"), y: yB - wPx, width: x1("work") - x0("work"), height: wPx, fill: "url(#lc-hatch)" });
+      bound = [[xt, yB], [xe, yB - wPx], [xd0, yB - wPx], [xd1, yB]];
+      if (p.stag) U.text(svg, xt + 4, y0 - wPx - 12, "staggered line starts, " + p.stag + " ft line to line", { size: 11 });
+    } else {
+      U.el(svg, "rect", { x: 0, y: y0, width: Wd, height: n * lw, fill: "var(--road)" });
+      for (var j = 1; j < n; j++) {
+        if (op === "twoway") { U.line(svg, 0, y0 + j * lw - 1.5, Wd, y0 + j * lw - 1.5, "var(--mark)", 1.6); U.line(svg, 0, y0 + j * lw + 1.5, Wd, y0 + j * lw + 1.5, "var(--mark)", 1.6); }
+        else U.line(svg, 0, y0 + j * lw, Wd, y0 + j * lw, "#fff", 2, "14 10");
+      }
+      var closedPts, hatchTop;
+      if (op === "merge" || op === "twoway") {
+        var yc1 = yB - lw;
+        if (op === "merge" && p.nClosed === 2) {
+          var x2s = x0("taper2"), x2e = x1("taper2"), yc2 = yB - 2 * lw;
+          closedPts = [[xt, yB], [xe, yc1], [x2s, yc1], [x2e, yc2], [xd0, yc2], [xd1, yB]];
+          hatchTop = yc2;
+        } else {
+          closedPts = [[xt, yB], [xe, yc1], [xd0, yc1], [xd1, yB]];
+          hatchTop = yc1;
+        }
+        U.el(svg, "polygon", { points: closedPts.map(function (q) { return q.join(","); }).join(" "), fill: "var(--road-2)" });
+        U.el(svg, "rect", { x: x0("work"), y: hatchTop, width: x1("work") - x0("work"), height: yB - hatchTop, fill: "url(#lc-hatch)" });
+        bound = closedPts;
+      } else { // shoulder
+        U.el(svg, "rect", { x: x0("work"), y: yB, width: x1("work") - x0("work"), height: shPx, fill: "url(#lc-hatch)" });
+        bound = [[xt, yB + shPx], [xe, yB + 1.5], [xd0, yB + 1.5], [xd1, yB + shPx]];
+      }
+      U.line(svg, 0, y0, Wd, y0, "var(--ink-2)", 1.5);
+      U.line(svg, 0, yB, Wd, yB, "var(--ink-2)", 1.5);
+    }
+    if (op === "twoway") {
+      // flagger or signal at each end
+      U.line(svg, xt - 8, yB - lw, xt - 8, yB, "#fff", 3);
+      U.line(svg, xd1 + 8, y0, xd1 + 8, y0 + lw, "#fff", 3);
+      U.text(svg, xt - 12, yB + shPx + 14, "flagger / signal", { anchor: "end", size: 10 });
+      U.text(svg, xd1 + 12, y0 - 12, "flagger / signal", { size: 10 });
+      U.text(svg, Wd - 8, y0 + lw / 2 + 4, "← opposing", { anchor: "end", size: 11, fill: "#fff" });
+    }
+
+    // channelizing devices along the boundary, at the computed spacing (thinned where too tight to draw)
+    function yOn(x) {
+      for (var i = 0; i < bound.length - 1; i++) {
+        var a = bound[i], b = bound[i + 1];
+        if (x >= a[0] - 1e-6 && x <= b[0] + 1e-6) return b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+      }
+      return bound[bound.length - 1][1];
+    }
+    var thin = 1, d0 = 0, devSegs = [];
+    for (var s = iT; s < segs.length; s++) {
+      var sg = segs[s], sp = (sg.k === "taper" || sg.k === "taper2" || sg.k === "down") ? p.spT : p.spTan;
+      devSegs.push([d0, sg.len, sp]); d0 += sg.len;
+    }
+    devSegs.forEach(function (ds) {
+      if (!(ds[1] > 0)) return;
+      var pxPer = (xAt(ds[0] + ds[1]) - xAt(ds[0])) / ds[1], step = Math.max(1, Math.ceil(5 / (ds[2] * pxPer)));
+      if (step > thin) thin = step;
+      for (var dd = 0; dd <= ds[1] + 1e-6; dd += ds[2] * step) {
+        var xx = xAt(ds[0] + dd);
+        U.el(svg, "circle", { cx: xx, cy: yOn(xx), r: 2.2, fill: "var(--sight)" });
+      }
+    });
+
+    // arrow board at the start of each merge taper
+    function board(x, yLane, caution) {
+      U.el(svg, "rect", { x: x - 1, y: yLane - 5, width: 18, height: 10, rx: 1.5, fill: "#1d2320", stroke: "var(--ink-2)", "stroke-width": 0.8 });
+      if (caution) U.line(svg, x + 3, yLane, x + 13, yLane, "var(--mark)", 2);
+      else U.el(svg, "path", { d: "M" + (x + 14) + "," + yLane + " L" + (x + 5) + "," + yLane + " M" + (x + 8) + "," + (yLane - 3) + " L" + (x + 4) + "," + yLane + " L" + (x + 8) + "," + (yLane + 3), stroke: "var(--mark)", "stroke-width": 1.6, fill: "none" });
+    }
+    if (p.abDraw === "merge" || p.abDraw === "merge-opt") {
+      board(xt + 2, yB - lw / 2, false);
+      if (p.nClosed === 2) board(x0("taper2") + 2, yB - 1.5 * lw, false);
+      U.text(svg, xt + 2, yB + shPx + 14, p.abDraw === "merge" ? "arrow board" : "arrow board (if used)", { size: 10 });
+    } else if (p.abDraw === "caution") {
+      board(xt + 2, yB + shPx / 2, true);
+      U.text(svg, xt + 2, yB + shPx + 14, "arrow board, caution mode (if used)", { size: 10 });
+    }
+
+    // advance signs on the right side
+    var ySign = yB + shPx + 34, xPen = xs[0];
+    U.el(svg, "rect", { x: xPen - 11, y: ySign - 7, width: 22, height: 14, fill: "var(--surface)", stroke: "var(--ink-2)", "stroke-width": 1.2 });
+    U.text(svg, xPen, ySign + 4, "$", { anchor: "middle", size: 10 });
+    U.text(svg, xPen, ySign + 22, "XW2-6-A", { anchor: "middle", size: 9.5 });
+    p.letters.forEach(function (k, i) {
+      var x = xs[i + 1];
+      U.el(svg, "polygon", { points: [x, ySign - 10, x + 10, ySign, x, ySign + 10, x - 10, ySign].join(" "), fill: "var(--sight)", stroke: "var(--ink-2)", "stroke-width": 1 });
+      U.text(svg, x, ySign + 4, k, { anchor: "middle", size: 10, fill: "#1d2320" });
+      U.line(svg, x, yB + shPx + 2, x, ySign - 10, "var(--ink-3)", 1, "3 3");
+    });
+    U.line(svg, xPen, yB + shPx + 2, xPen, ySign - 7, "var(--ink-3)", 1, "3 3");
+
+    // dimensions: sign spacings below, work-zone segments above, total at the top
+    var yS = H - 18, yW = 66, yT = 28, iFirstWz = iT;
+    for (var a = 0; a < iFirstWz; a++) {
+      U.dim(svg, xs[a], yS, xs[a + 1], yS, segs[a].lab, { dy: -6, size: 11 });
+      U.line(svg, xs[a + 1], ySign + 12, xs[a + 1], yS + 4, "var(--ink-3)", 1, "3 3");
+    }
+    U.line(svg, xs[0], ySign + 26, xs[0], yS + 4, "var(--ink-3)", 1, "3 3");
+    U.dim(svg, xs[1], yW, xt, yW, "advance warning area " + f0(p.adv) + " ft", { dy: -6, size: 11 });
+    for (var b = iFirstWz; b < segs.length; b++) U.dim(svg, xs[b], yW, xs[b + 1], yW, segs[b].lab, { dy: -6, size: 11 });
+    for (var c = 1; c < xs.length; c++) if (c >= iFirstWz) U.line(svg, xs[c], yT + 4, xs[c], y0 - wPx - 8, "var(--ink-3)", 1, "4 4");
+    U.line(svg, xs[1], yW - 2, xs[1], yB + shPx, "var(--ink-3)", 1, "4 4");
+    U.line(svg, xs[0], yT - 2, xs[0], y0 - wPx - 8, "var(--ink-3)", 1, "4 4");
+    U.dim(svg, xs[0], yT, xs[xs.length - 1], yT, "total " + f0(p.total) + " ft, penalty sign to the end of the " + (op === "shift" ? "shift back" : "downstream taper") + " (not to scale)", { dy: -6, size: 11 });
+    U.text(svg, 6, y0 - 14, "Traffic →", { size: 11 });
+
+    cap.textContent = "Plan view of one direction of travel, traffic left to right, right edge at the bottom. Not to scale: each segment is drawn with a compressed length (a fixed width for its label plus a share proportional to the square root of its length) so the taper shows next to the advance signs; lateral widths are exaggerated. Hatched = work area; lighter grey = closed pavement; orange dots = channelizing devices at the computed spacing" +
+      (thin > 1 ? " (where the spacing is too tight to draw, every " + ({ 2: "second", 3: "third", 4: "fourth", 5: "fifth" }[thin] || thin + "th") + " device is shown)" : "") + ". Signs are at the theoretical Figure 503-7B locations.";
+  }
+
+  U.bind(compute);
+})();
+</script>
+</body>
+</html>

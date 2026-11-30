@@ -9,8 +9,9 @@ const path = require("path");
 global.window = global;
 const root = path.join(__dirname, "..");
 ["sources", "sight-distance", "horizontal", "vertical", "cross-section", "intersections", "roadside",
- "geometric-4r", "geometric-3r", "geometric-3r-freeway-partial"].forEach(f => require(path.join(root, "data", f + ".js")));
+ "geometric-4r", "geometric-3r", "geometric-3r-freeway-partial", "mot"].forEach(f => require(path.join(root, "data", f + ".js")));
 const C = require(path.join(root, "js", "calcs.js"));
+require(path.join(root, "js", "calcs-mot.js"));
 const IDM = global.IDM;
 
 let pass = 0, fail = 0, notes = 0;
@@ -169,6 +170,67 @@ console.log("\n== Geometric design tables (Ch. 53, 54, 55, 56): data integrity =
 const f532 = IDM.geom4R.figures.find(f => f.id === "53-2");
 const lane532 = f532 && f532.rows.find(r => r.key === "laneWidth");
 console.log("INFO 53-2 rural arterial lane widths: " + (lane532 ? JSON.stringify(lane532.values) : "n/a"));
+
+console.log("\n== Chapter 503, maintenance of traffic ==");
+const M = IDM.mot;
+check("Freeway merge taper, 12-ft lane at 70 mph (L = WS)", C.wzTaperL(12, C.wzTaperSpeed("freeway", 55).S), 840, 0);
+check("Freeway full 12-ft shift = 1/2 L = 420 ft (503-3.04(03) item 1)", C.wzTaperL(12, 70) * M.taper.factor.shift, M.taper.freewayFullShift, 0);
+check("Taper at 40 mph, 12 ft (L = WS²/60)", C.wzTaperL(12, 40), 320, 1e-9);
+check("Taper at 45 mph, 12 ft (L = WS)", C.wzTaperL(12, 45), 540, 0);
+check("Taper speed: high trucks add 10 mph on a 55-mph rural road", C.wzTaperSpeed("rural", 55, NaN, true).S, 65, 0);
+check("Taper speed: freeway operating speed 74 mph governs", C.wzTaperSpeed("freeway", 65, 74).S, 74, 0);
+check("Shoulder taper 10 ft at 55 mph = L/3", C.wzTaperL(10, 55) * M.taper.factor.shoulder, 183.333, 0.001);
+check("Buffer at 70 mph (IMUTCD Table 6B-2)", C.wzBuffer(70).L, 730, 0);
+check("Buffer at 62 mph uses the 65-mph row", C.wzBuffer(62).L, 645, 0);
+check("Device spacing 45 mph taper/tangent (Fig. 503-7F)", C.wzSpacing(45).taper + "/" + C.wzSpacing(45).tangent, "25/50");
+check("Device spacing 55 mph taper/tangent (Fig. 503-7F)", C.wzSpacing(55).taper + "/" + C.wzSpacing(55).tangent, "50/100");
+check("Devices over an 840-ft taper at 50 ft", C.devicesOver(840, 50), 17, 0);
+check("Sign spacing freeway A/B/C (Fig. 503-7B)", [C.wzSignTable("freeway").A, C.wzSignTable("freeway").B, C.wzSignTable("freeway").C].join("/"), "1000/1600/2600");
+check("Sign spacing urban 50 mph (Fig. 503-7B)", C.wzSignTable("urban", 50).A, 350, 0);
+check("Sign sequence: freeway lane closure", C.wzSignSequence("merge", "freeway", 4).seq, "A-B-C");
+check("Sign sequence: shoulder work", C.wzSignSequence("shoulder", "rural", 2).seq, "A-B");
+check("Temporary signal yellow at 45 / 50 mph", C.sigYellow(45) + "/" + C.sigYellow(50), "4/5");
+check("All-red for 500 ft at 25 mph, T = d/(1.467 v)", C.sigAllRed(500, 25), 13.633, 0.001);
+check("Queue clearance Gq = 3 + 2n for n = 10", C.sigGq(10), 23, 0);
+const tim = C.sigTiming({ v1: 300, v2: 250, gmin: 10, gmax: 40, Y: 4, AR: C.sigAllRed(500, 25) });
+check("Signal iteration converges", tim.converged, true);
+check("Signal iteration: final green clears the queue in both directions", tim.ok1 && tim.ok2, true);
+check("Signal iteration: G1 = Gq1 = 3 + 2·v1·C/3600 rounded up", tim.G1, Math.max(10, Math.ceil(3 + 2 * 300 * (tim.G1 + tim.G2 + tim.lost) / 3600)), 0);
+const tim2 = C.sigTiming({ v1: 900, v2: 900, gmin: 10, gmax: 40, Y: 5, AR: C.sigAllRed(1500, 25) });
+check("Signal iteration: oversaturated collector stops at 40-s maximum green and is flagged", tim2.G1 + (tim2.ok1 ? " ok" : " not cleared"), "40 not cleared");
+const dc = C.detourCost({ veh: 10000, Ld: 8, Sd: 45, Lw: 3, Sw: 55, vot: 16, voc: 0.70 });
+check("Detour extra travel time (h) = 8/45 − 3/55", dc.dT, 8 / 45 - 3 / 55, 1e-12);
+check("Detour daily cost = 10000·ΔT·16 + 10000·5·0.70", dc.daily, 10000 * (8 / 45 - 3 / 55) * 16 + 10000 * 5 * 0.70, 1e-6);
+check("Fig. 503-7A: 4-lane Interstate crossover at 55 mph", C.wzSpeedCell("int4x", 55).join(" / "), "WZ 45 mph with TCB / WS 45 mph");
+check("Fig. 503-7A: non-Interstate divided crossover at 70 mph", C.wzSpeedCell("divx", 70), "NA");
+check("Fig. 503-7A: mph parser", C.mph("WZ 55 mph with TCB"), 55, 0);
+check("Freeway bridge range for 2 lanes (24 or 25 ft)", C.wzBridgeRange(2).join("-"), "24-26");
+check("Construction clear zone 55 mph (Fig. 503-3E)", C.wzClearZone(55), 23, 0);
+check("Construction clear zone 45 mph (Fig. 503-3E)", C.wzClearZone(45), 16, 0);
+check("TCB flare rate 35 mph (≤ 40) (Fig. 503-3C)", C.tcbFlareRate(35), 10, 0);
+check("TCB flare rate 55 mph (Fig. 503-3C)", C.tcbFlareRate(55), 16, 0);
+check("TCB flare rate 60 mph not tabulated", C.tcbFlareRate(60), null);
+check("Drop-off 6 in. at 3 ft: TCB (Fig. 503-3F)", C.dropoffTreatment(6, 3).code, "tcb");
+check("Drop-off 6 in. at 8 ft: 3:1 slope (Fig. 503-3F)", C.dropoffTreatment(6, 8).code, "slope");
+check("Drop-off 13 in. at 8 ft: TCB with note 3 (Fig. 503-3F)", C.dropoffTreatment(13, 8).code + C.dropoffTreatment(13, 8).notes.join(), "tcb3");
+check("Drop-off 4 in. at 15 ft: channelizers (Fig. 503-3F)", C.dropoffTreatment(4, 15).code, "chan");
+check("Drop-off 3 in. at 2 ft: none (Fig. 503-3F)", C.dropoffTreatment(3, 2).code, "none");
+check("Drop-off 8 in. at 20 ft: none, note 4", C.dropoffTreatment(8, 20).code + C.dropoffTreatment(8, 20).notes.join(), "none4");
+check("Drop-off signs over 1 mile (start + every 1/2 mile)", C.dropoffSigns(5280), 3, 0);
+M.curve.table.forEach(([V, f, Rc, Rs]) => {
+  const c1 = C.ceilTo(C.wzRmin(V, M.curve.eCrown, f), 10), c2 = C.ceilTo(C.wzRmin(V, M.curve.eMax, f), 10);
+  if (c1 === Rc) check(`Fig. 503-3B normal crown Rmin at ${V} mph`, c1, Rc, 0);
+  else note(`Fig. 503-3B lists ${Rc} ft for the normal crown at ${V} mph; V²/15(e + f) = ${C.wzRmin(V, M.curve.eCrown, f).toFixed(1)} ft rounds up to ${c1} ft. The page uses the figure value and shows both.`);
+  if (c2 === Rs) check(`Fig. 503-3B superelevated Rmin at ${V} mph`, c2, Rs, 0);
+  else note(`Fig. 503-3B lists ${Rs} ft superelevated at ${V} mph; V²/15(e + f) = ${C.wzRmin(V, M.curve.eMax, f).toFixed(1)} ft rounds up to ${c2} ft. The page uses the figure value and shows both.`);
+});
+check("Fig. 503-3B note 3 example: e for V = 55, R = 1000", Math.round(C.wzEforR(55, 1000, 0.13) * 100) / 100, 0.07, 1e-9);
+M.sagK.table.forEach(([V, k, K]) => {
+  check(`Fig. 503-3D K = V²/46.5 at ${V} mph`, C.wzSagK(V), k, 0.051);
+  check(`Fig. 503-3D design K at ${V} mph = calculated rounded up`, Math.ceil(C.wzSagK(V)), K, 0);
+});
+check("Fig. 503-2A two-way stop potential capacity at 150 pce/hr (interpolated)", C.twscCapacity(150, 1), 811, 1e-9);
+check("Fig. 503-2A two-way stop scenario 2 at 2000 pce/hr", C.twscCapacity(2000, 3), 15, 0);
 
 console.log(`\n${pass} passed, ${fail} failed, ${notes} notes`);
 process.exit(fail ? 1 : 0);

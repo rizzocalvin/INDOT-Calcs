@@ -23,6 +23,14 @@ A static website of roadway design calculators based on the INDOT **Indiana Desi
 | Roadside Safety | `roadside/clear-zone.html` | Fig. 49-2A; Kcz, Fig. 49-2B; transition 3.1V, Fig. 49-2C; slope averaging, 49-2.02(02) |
 | | `roadside/length-of-need.html` | Eqs. 49-4.1 to 49-4.4; LR and Ls, Fig. 49-4E; minimum lengths, Fig. 49-4E(1); deflections, Fig. 49-4A |
 | | `roadside/flare-rate.html` | Fig. 49-4F |
+| Maintenance of Traffic | `mot/lane-closure.html` | Tapers, IMUTCD Table 6B-4 and Figs. 503-7D/7E; buffer, IMUTCD Table 6B-2; device spacing, Fig. 503-7F; advance signs, Fig. 503-7B and 503-7.01(03); arrow boards, Fig. 503-7C; staggered shifts, 503-3.04(03) |
+| | `mot/temp-signal.html` | One-lane, two-way temporary signal timing, 503-7.04(02) item 6b (Gq = 3 + 2n, yellow, all-red); fixed vs portable, item 3a |
+| | `mot/detour-cost.html` | Detour user cost, 503-2.07(02) |
+| | `mot/wz-speed.html` | Construction-zone design speed, 503-3.04(01); suggested WZ/WS speed limits, Fig. 503-7A |
+| | `mot/wz-width.html` | Work-zone lane, shoulder and offset widths, wide-load signing and capacity triggers, 503-3.04(02) |
+| | `mot/dropoff.html` | Drop-off treatment, Fig. 503-3F; construction clear zone, Fig. 503-3E; TCB flare rate, Fig. 503-3C; deflection and terminals, 503-3.05(03) |
+| | `mot/temp-curves.html` | Temporary roadway curves, Fig. 503-3B (Method 2); sag K, Fig. 503-3D |
+| | `mot/detour-capacity.html` | Detour route capacity, Fig. 503-2A (pages 1 and 2) |
 
 Each page leads with the answer. Results show the key numbers and one overall status (all checks OK, check the notes, or how many checks are not met), plus any failures or warnings. The full results table, the calculation steps, the diagram and the IDM context fold open and closed, and each page remembers which you opened. The diagram starts open; the rest start closed. A slim line under the title lists the IDM chapters and revisions, with "Verify before use", Print and Reset. Printing expands every section.
 
@@ -56,6 +64,9 @@ The values were transcribed from these IDM chapter PDFs (current INDOT versions)
 | 56 | Partial 3R Projects | Jun. 2023 (DM 23-06) | 2025-10-01 |
 | 305 | Horizontal Alignment (formerly Ch. 43) | Apr. 2025 (DM 25-09) | 2025-12-15 |
 | 502 | Traffic Design (Fig. 502-2J, Rev. Aug. 2018) | Apr. 2026 (DM 26-10/26-11) | not embedded |
+| 503 | Maintenance of Traffic Design | Jun. 2026 (DM 26-14) | 2026-06-04 |
+
+Where Chapter 503 points to the **2025 Indiana MUTCD** (11th Edition, Dec. 2025), the MOT pages use its Part 6 tables: Table 6B-2 (buffer lengths) and Tables 6B-3 and 6B-4 (taper lengths). INDOT Standard Drawing 801-TCDV-03 also tabulates taper lengths; it was not available, so the pages use the IMUTCD formulas and say to confirm against the drawing.
 
 The chapter numbers in the original scope were approximate; the actual ones are listed above. Horizontal alignment is now **Chapter 305** (the old Chapter 43 was rewritten and renumbered in April 2025).
 
@@ -66,13 +77,14 @@ index.html                 home page
 css/style.css              shared styles (light/dark, mobile, print)
 js/common.js               page chrome, navigation, input binding, SVG helpers
 js/calcs.js                pure calculation functions (browser and Node)
+js/calcs-mot.js            maintenance-of-traffic calculation functions (adds to IDMCalc)
 js/refs.js                 links IDM references to the in.gov chapter PDFs (page-level)
 js/steps.js                calculation steps card and equation renderer (stacked fractions, roots)
 js/help.js                 input help: (i) buttons, popup, sketch toolkit, Input Guide renderer
-help/defs-*.js             input help text and sketches (common + one file per section)
+help/defs-*.js             input help text and sketches (common + one file per section; MOT: defs-mot.js + one file per page)
 guide.html                 Input Guide: every input with sketch, IDM reference, typical values
 data/*.js                  IDM design tables, one file per topic, tagged by chapter/section/figure
-alignment/ cross-section/ intersections/ roadside/   section index pages and calculators
+alignment/ cross-section/ intersections/ roadside/ mot/   section index pages and calculators
 tests/spot-checks.js       checks against IDM worked examples and tables
 tests/help-check.js        every input has a help entry; every sketch builds
 tools/build_links.py       regenerates data/links.js from the chapter PDFs
@@ -111,7 +123,7 @@ Each page's `compute()` builds its steps with `IDMSteps` (`js/steps.js`): `W = I
 
 ## Input help
 
-The help text lives in `help/defs-common.js` (inputs shared by several pages, such as design speed and lane width) and one `help/defs-<section>.js` file per section. Each file calls `IDMHelp.define(key, {...})` once per input concept and `IDMHelp.pages("<section>/<page>.html", { inputId: key })` to map each input on a page to its entry. The fields and the sketch toolkit are documented at the top of `js/help.js`. In the sketches, orange marks the value the user enters.
+The help text lives in `help/defs-common.js` (inputs shared by several pages, such as design speed and lane width) and one `help/defs-<section>.js` file per section. The Maintenance of Traffic section has `help/defs-mot.js` for its shared inputs plus one `help/defs-mot-<page>.js` per page. Each file calls `IDMHelp.define(key, {...})` once per input concept and `IDMHelp.pages("<section>/<page>.html", { inputId: key })` to map each input on a page to its entry. The fields and the sketch toolkit are documented at the top of `js/help.js`. In the sketches, orange marks the value the user enters.
 
 When you add an input to a page, add it to that page's map (and a definition if it is new), then run `node tests/help-check.js`. The check fails if any input or dropdown on a calculator page has no help entry.
 
@@ -131,6 +143,7 @@ All design values live in `data/`. Each file is a plain script that adds to a gl
 | `data/geometric-4r.js` | All rows and footnotes of Figs. 53-1 to 53-9 |
 | `data/geometric-3r.js` | All rows and footnotes of Figs. 55-3A to 55-3H |
 | `data/geometric-3r-freeway-partial.js` | Figs. 54-2A, 54-3A, 54-3B and 56-4A to 56-4F |
+| `data/mot.js` | Ch. 503: Figs. 503-2A, 503-3B to 3F, 503-7A to 7D, 503-7F and the section rules used; IMUTCD Table 6B-2 and the Table 6B-4 taper formula |
 
 To update after an IDM revision:
 
@@ -154,13 +167,14 @@ then browse to `http://localhost:8765/`. For GitHub Pages, publish the repositor
 
 ## Spot-check results
 
-`node tests/spot-checks.js` currently reports **517 checks passed, 0 failed**. They include:
+`node tests/spot-checks.js` currently reports **591 checks passed, 0 failed**. They include:
 
 - **Figure 42-1A:** every row reproduced from Eq. 42-1.1. Decision sight distance (DSD) maneuvers A and B are reproduced within rounding.
 - **Figures 305-4B/C/D:** minimum radii reproduced by Eq. 305-3.1 within 1%. Low-speed Examples 305-4.1 to 305-4.3, the Figure 305-6C curve (T, L, E, M, PC, PT) and Figure 305-5B (HSO = 27 ft) are reproduced.
 - **Figures 44-3A and 44-3C:** K values reproduced. Example 44-3.1 is reproduced for stations and low-point station, and Example 44-3.2 for X = 566.24 ft and L = 1480.5 ft.
 - **Figures 46-10G, 46-10H, 46-10J and 46-10D:** reproduced from ISD = 1.47 V tg. Deceleration grade factors and storage rules are checked.
 - **Figure 49-2A:** the Section 49-2.01 text example (40 ft and 20 ft) is reproduced. So are Examples 49-2.1 (Kcz 1.2, CZc 18 ft, L = 171 ft), 49-2.3 (weighted foreslope 6.8:1, CZADJ 21.5 ft), and 49-4.1 to 49-4.3 (CZ 46/30/38 ft, LR 290/250/290 ft).
+- **Chapter 503:** IMUTCD taper formulas against the IDM's 840-ft freeway merge and 420-ft full-shift values, Table 6B-2 buffers, Fig. 503-7F spacing, Fig. 503-7B sign spacing, the one-lane signal iteration, the detour cost equations, Figs. 503-7A, 503-3C, 503-3E and 503-3F lookups, Fig. 503-3B radii (and the note 3 example, e = +0.07), Fig. 503-3D K values, and Fig. 503-2A two-way stop capacities.
 - **Geometric design tables:** every row has a value in every column. Figure 53-2 page 1 was also compared cell-by-cell against the PDF image.
 
 ## Inconsistencies found in the IDM itself
@@ -178,6 +192,12 @@ These are kept as printed in the data, and the affected pages flag them:
 - **Figure 46-7A vs Figure 502-2J:** lane-drop taper rates differ at some speeds (e.g., 55 mph: 60:1 vs 55:1).
 - **Storage figures:** the page captioned "Figure 46-4K(1)" in the PDF contains the adjustment-factor table, and the storage chart is on the preceding page.
 - **Chapters 53 to 56:** transcription notes cover typos and inconsistencies. Examples: overlapping speed conditions in 53-4 and 55-3C/D footnote 4, the AADT gap at exactly 2000 in 53-3, decision sight distance and ISD values that differ between figures, and mislabeled footnotes. They are stored in each figure's `transcriptionNotes` and shown on the Lane & Shoulder Widths page.
+- **Chapter 503:**
+  - Figure 503-3B rounds its radii up to the next 10 ft, except two values that are rounded down: 510 ft for the normal crown at 35 mph (calculated 510.4 ft) and 960 ft superelevated at 55 mph (960.3 ft). The page uses the figure values and shows the calculation.
+  - Section 503-3.04(01) requires a two-stage speed reduction for reductions over 10 mph (15 mph on a rural interstate); Figure 503-7A note 2 says over 15 mph. The speed page shows both.
+  - Section 503-3.05(02) item 3 refers to 503-3.05(06) for pavement drop-offs; drop-offs are 503-3.05(05).
+  - The Worksite Added Penalty sign distances in 503-7.01(03) read "½ mile on an interstate or other freeway, 500 ft on freeways or a non-freeway in a rural area"; the lane closure page uses 500 ft for expressways.
+  - The terminal test level text in 503-3.05(03) item 7a is garbled by revision marks; the drop-off page uses TL-3 for an interstate or a permanent posted speed of 50 mph or more, otherwise TL-2.
 - **Found while writing the input help** (noted in the Input Guide entries where they matter):
   - Section 305-3.03 says Rmin comes from "Equation 305-2.1"; the equation is 305-3.1.
   - Figures 44-3E and 44-3F call the same quantity M "External Distance" and "Mid-ordinate".
@@ -197,6 +217,15 @@ These are kept as printed in the data, and the affected pages flag them:
   - Flare rates above 65 mph: the 65 mph rates are used and flagged.
   - Figure 46-4J deceleration lengths outside 25 to 60 mph.
   - Figure 49-4E runout lengths at 35 and 65 mph: interpolated, as the IDM does in Example 49-4.1.
+- **Maintenance of Traffic pages:** each page labels its own assumptions. The main ones:
+  - Taper lengths use the IMUTCD Table 6B-4 formulas; INDOT Standard Drawing 801-TCDV-03 was not available to compare.
+  - The buffer uses the taper's basis speed without the 10-mph truck increase.
+  - A double lane closure separates the two merge tapers by 2L (IMUTCD TA-37).
+  - Device counts are estimates.
+  - Temporary signal greens are kept in whole seconds, and the cycle is taken as G1 + G2 + 2(Y + AR).
+  - The clear distance behind a barrier, when not entered, assumes a 2-ft barrier base.
+  - Two-way stop capacities are interpolated between the Figure 503-2A rows.
+  - Truck passenger-car equivalents (default 2.0) come from the HCM.
 - **Truck right turns from a stop:** the IDM tabulates passenger cars only. The page uses the Figure 46-10H(1) crossing gaps for trucks turning right.
 - **Not covered:** unsymmetrical vertical curves (Figure 44-3H), the outside-of-curve graphical length-of-need method (Figure 49-4H), the barrier-warrant embankment charts (Figures 49-3B/3C), and the divided-highway trailing-end layout (Figure 49-4J). The pages point to the figures.
 - **Input help entries marked "Not defined by the IDM":** curve-widening track width, wheelbases, front overhang and front-overhang wheelbase (Green Book method), and the turn-lane truck length for storage (the IDM asks for room for one truck but gives no length; Figure 40-4A lengths are quoted).

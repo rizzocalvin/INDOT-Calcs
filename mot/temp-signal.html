@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temporary Signal Timing (One-Lane, Two-Way)</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-root="..">
+<main class="wrap">
+  <h1>Temporary Signal Timing (One-Lane, Two-Way)</h1>
+  <p class="lede">Times a two-phase temporary signal for a simple one-lane, two-way operation with the guidance in 503-7.04(02) item 6b: minimum and maximum green, the queue-clearance green Gq = 3 + 2n found by iteration, the yellow change interval and the all-red clearance. It also applies the portable versus fixed signal test in 503-7.04(02) item 3a.</p>
+
+  <div class="calc-grid">
+    <section class="card inputs">
+      <h2>Inputs</h2>
+      <fieldset><legend>Road and traffic</legend>
+        <div class="field"><label for="cls">Functional class<small>Sets the minimum and maximum green</small></label><select id="cls"><option value="major">Major arterial</option><option value="minor" selected>Minor arterial</option><option value="collector">Collector</option></select></div>
+        <div class="field"><label for="v1">Peak-hour volume, direction 1 (vph)<small>Approach whose lane is closed</small></label><input id="v1" type="number" step="10" min="0" value="300"></div>
+        <div class="field"><label for="v2">Peak-hour volume, direction 2 (vph)</label><input id="v2" type="number" step="10" min="0" value="250"></div>
+        <div class="field"><label for="spd">Approach speed limit<small>Sets the yellow change interval</small></label><select id="spd"></select></div>
+      </fieldset>
+      <fieldset><legend>One-lane section</legend>
+        <div class="field"><label for="dist">Stop bar to stop bar distance (ft)</label><input id="dist" type="number" step="10" min="0" value="500"></div>
+        <div class="field"><label for="vwz">Average operating speed through the work zone (mph)<small>The IDM estimate is 25 mph</small></label><input id="vwz" type="number" step="1" min="1" value="25"></div>
+      </fieldset>
+      <fieldset><legend>Portable or fixed signal (item 3a)</legend>
+        <div class="field"><label for="months">Expected duration at the location (months)<small>Optional</small></label><input id="months" type="number" step="0.5" min="0"></div>
+        <div class="field"><label for="svc">Cost to bring electric service for a fixed signal ($)<small>Optional</small></label><input id="svc" type="number" step="500" min="0"></div>
+      </fieldset>
+    </section>
+    <section class="card">
+      <h2>Results</h2>
+      <div id="results"></div>
+    </section>
+  </div>
+
+  <section class="card diagram">
+    <h2>Diagram: one-lane, two-way section</h2>
+    <svg id="dia" aria-label="Plan view of the one-lane section with a signal at each end"></svg>
+    <div class="cap">Plan view, not to scale. Direction 1 (left to right) loses its lane and uses the open lane of direction 2; the two directions take turns through the section. The signals are shown during the direction 1 green.</div>
+  </section>
+
+  <section class="card diagram">
+    <h2>Diagram: one signal cycle</h2>
+    <svg id="dia2" aria-label="Signal timing bars for one cycle"></svg>
+    <div class="cap">Signal indications for both directions over one cycle, drawn to scale in seconds. Both directions show red during each all-red period while the section empties.</div>
+  </section>
+
+  <section class="card context">
+    <h2>Context and assumptions</h2>
+    <h3>503-7.04(02) item 6b, simple one-lane, two-way operation</h3>
+    <ul>
+      <li>Vehicle detection should be provided and shown on the plans; Doppler radar mounted on the portable signal trailer is generally specified.</li>
+      <li>Minimum green, both phases: 15 s for major arterials regardless of speed, 10 s for minor arterials or collectors. FHWA Signal Timing Manual Table 5-1 gives lower values that may be used by engineering judgment.</li>
+      <li>Maximum green: should exceed the time to clear a peak-hour queue, but not more than 90 s for arterials and 40 s for collectors.</li>
+      <li>Queue clearance: Gq = 3 + 2n, where n is the number of vehicles in the queue = peak-hour volume ÷ cycles per hour. Finding Gq is iterative, because the cycle depends on the greens.</li>
+      <li>Yellow change interval: based on the approach speed. On rural state highways it may be 4 s for speed limits of 45 mph or less and 5 s for 50 mph or more.</li>
+      <li>All-red clearance: travel time from stop bar to stop bar, T = distance (ft) ÷ (1.467 × operating speed, mph). The average operating speed through the work zone depends on truck volume, work zone length, lane and shoulder width, barrier offset and pavement condition; it can be estimated at 25 mph.</li>
+      <li>The designer should confirm the queue will not reach adjacent intersections. If it will, more planning is needed, for example coordinating the portable signal with the adjacent signal. The IDM gives no vehicle length, so this page reports the queue in vehicles per cycle only.</li>
+      <li>Item 6 covers portable signals: coordinate the phasing and timing with the INDOT Signal Systems Engineer, complete the Temporary Signal Timing Plan (RSP 801-T-212) and include it in the contract. Signal-timing software consistent with the FHWA Signal Timing Manual may be used. Consultants should be prequalified in Category 10.1, Traffic Signal Design.</li>
+    </ul>
+    <h3>Signal type, 503-7.04(02) items 2 and 3</h3>
+    <ul>
+      <li>Item 2: if a bridge lane is expected to be closed overnight, a temporary signal should be considered.</li>
+      <li>Item 3a: a portable signal (trailer-mounted, battery and solar powered, usually rented) is typically less expensive when the need at one location is less than four months, or the cost to bring electric service for a fixed signal is more than $5,000.</li>
+      <li>Item 3b: district Traffic Engineer concurrence is required before the portable signal pay item goes into a contract. Submit the Temporary Traffic Signal Type Determination form to the district Traffic Office as early as possible, at least before Stage 2 plan review.</li>
+      <li>Item 4: fixed signals need the service point shown on the plans (see 502-3.04(07)).</li>
+    </ul>
+    <h3>Assumptions not from the IDM</h3>
+    <ul>
+      <li>The cycle is two phases with a yellow and an all-red after each green: C = G1 + G2 + 2(Y + AR). The IDM gives the intervals but does not write out the cycle.</li>
+      <li>Greens are kept in whole seconds. The iteration starts at the minimum green; each pass sets each green to Gq rounded up to the next second, not less than the current green or the minimum and not more than the maximum, and repeats until neither green changes.</li>
+      <li>The all-red time is used as calculated (shown to 0.1 s). Round it up to the controller's setting increment when filling in the timing plan.</li>
+    </ul>
+  </section>
+</main>
+<script src="../data/sources.js"></script>
+<script src="../data/mot.js"></script>
+<script src="../js/calcs.js"></script>
+<script src="../js/calcs-mot.js"></script>
+<script src="../js/help.js"></script>
+<script src="../help/defs-common.js"></script>
+<script src="../help/defs-mot.js"></script>
+<script src="../help/defs-mot-temp-signal.js"></script>
+<script src="../js/steps.js"></script>
+<script src="../data/links.js"></script>
+<script src="../js/refs.js"></script>
+<script src="../js/common.js"></script>
+<script>
+(function () {
+  var U = IDMUI, C = IDMCalc, M = IDM.mot;
+  U.page({ section: "mot", title: "Temporary Signal Timing (One-Lane, Two-Way)", chapters: ["503"] });
+  U.speedOptions("spd", [25, 30, 35, 40, 45, 50, 55, 60, 65], 45);
+
+  var CLS = { major: "Major arterial", minor: "Minor arterial", collector: "Collector" };
+  var REF = "503-7.04(02) item 6b";
+
+  function compute() {
+    var cls = U.str("cls"), v1 = U.num("v1"), v2 = U.num("v2"), d = U.num("dist"), vIn = U.num("vwz"), spd = U.num("spd");
+    var months = U.num("months"), svc = U.num("svc");
+    var W = IDMSteps.start(), E = IDMSteps.E, out = "";
+    var gmin = M.signal.minGreen[cls], gmax = M.signal.maxGreen[cls], Y = C.sigYellow(spd);
+    var vBlank = !(isFinite(vIn) && vIn > 0), vwz = vBlank ? M.signal.wzSpeed : vIn;
+    var okIn = isFinite(v1) && v1 >= 0 && isFinite(v2) && v2 >= 0 && isFinite(d) && d > 0;
+
+    // ---- interval lengths
+    W.section("Interval lengths (" + REF + ")");
+    W.lookup({ title: "Minimum green, both phases", ref: REF + "(2)", html: E.row(E.t(CLS[cls])), result: E.row("G_min", "=", E.val(gmin), E.unit("s")),
+      note: "15 s for major arterials regardless of speed; 10 s for minor arterials or collectors." });
+    W.lookup({ title: "Maximum green, each phase", ref: REF + "(3)", html: E.row(E.t(CLS[cls])), result: E.row("G_max", "=", E.val(gmax), E.unit("s")),
+      note: "No more than 90 s for arterials and 40 s for collectors." });
+    W.lookup({ title: "Yellow change interval", ref: REF + "(4)", html: E.row(E.t("speed limit"), "=", E.inp(spd, "spd"), E.unit("mph")), result: E.row("Y", "=", E.val(Y), E.unit("s")),
+      note: "4 s at 45 mph or less, 5 s at 50 mph or more (stated for rural state highways)." });
+    var AR = okIn ? C.sigAllRed(d, vwz) : NaN;
+    if (isFinite(d) && d > 0) {
+      W.eq({ title: "All-red clearance (travel time stop bar to stop bar)", ref: REF + "(5)", lhs: "AR",
+        sym: E.frac("d", E.row(1.467, "×", "v_wz")),
+        sub: E.frac(E.inp(d, "dist"), E.row(1.467, "×", vBlank ? E.val(vwz) : E.inp(vwz, "vwz"))),
+        result: E.out(C.sigAllRed(d, vwz), 1, "s"),
+        note: vBlank ? "Operating speed left blank: the IDM estimate of 25 mph is used." : "v_wz = average operating speed through the work zone; the IDM estimates it at 25 mph." });
+      AR = C.sigAllRed(d, vwz);
+    } else W.text("Enter the stop bar to stop bar distance to calculate the all-red clearance.");
+
+    if (!okIn) {
+      W.text("Enter both peak-hour volumes and the distance to time the signal.");
+      W.end();
+      U.$("results").innerHTML = U.msg("info", "Enter both peak-hour volumes and the stop bar to stop bar distance.");
+      draw1(d, v1, v2, AR, vwz);
+      draw2(null);
+      return;
+    }
+    var lost = 2 * (Y + AR);
+    W.eq({ title: "Yellow plus all-red per cycle", ref: "not from the IDM", lhs: "L", sym: E.row(2, "×", E.p(E.row("Y", "+", "AR"))),
+      sub: E.row(2, "×", E.p(E.row(E.val(Y), "+", E.val(AR, 1)))), result: E.out(lost, 1, "s"),
+      note: "Two phases, each followed by its yellow and an all-red (assumption, not from the IDM)." });
+
+    // ---- iteration
+    var t = C.sigTiming({ v1: v1, v2: v2, gmin: gmin, gmax: gmax, Y: Y, AR: AR });
+    var a = M.signal.gq.a, b = M.signal.gq.b;
+    W.section("Queue-clearance green (" + REF + "(3))");
+    W.text("Start with both greens at the minimum. Each pass: C = G1 + G2 + L, cycles per hour N = 3600 / C, vehicles queued per cycle n = v / N, Gq = 3 + 2n; " +
+      "the next green is Gq rounded up to a whole second, not less than the current green and not more than the maximum. Repeat until neither green changes. " +
+      "Whole-second greens and this update rule are a convention, not from the IDM.");
+    var rows = t.iters.map(function (r, i) {
+      return [String(i + 1), String(r.G1), String(r.G2), U.fmt(r.C, 1), U.fmt(r.N, 2), U.fmt(r.n1, 2), U.fmt(r.gq1, 2), U.fmt(r.n2, 2), U.fmt(r.gq2, 2),
+        String(r.next1) + (r.next1 !== r.G1 ? " *" : ""), String(r.next2) + (r.next2 !== r.G2 ? " *" : "")];
+    });
+    W.lookup({ title: "Iterations (" + t.iters.length + (t.iters.length === 1 ? " pass" : " passes") + ")", ref: REF + "(3)",
+      html: U.table(["Pass", "G1 (s)", "G2 (s)", "C (s)", "N (cyc/h)", "n1 (veh)", "Gq1 (s)", "n2 (veh)", "Gq2 (s)", "Next G1", "Next G2"], rows, 1),
+      note: "* = green changed; the pass is repeated with the new greens." + (t.converged ? "" : " The iteration did not settle within 200 passes.") });
+    var G1 = t.G1, G2 = t.G2, Cy = t.C, N = t.N;
+    W.text("Final pass, with the settled greens:");
+    W.eq({ title: "Cycle length", ref: "not from the IDM", lhs: "C", sym: E.row("G_1", "+", "G_2", "+", "L"),
+      sub: E.row(E.val(G1), "+", E.val(G2), "+", E.val(lost, 1)), result: E.out(Cy, 1, "s"), gov: true });
+    W.eq({ title: "Cycles per hour", ref: REF + "(3)", lhs: "N", sym: E.frac(3600, "C"), sub: E.frac(3600, E.val(Cy, 1)), result: E.out(N, 2, "cycles/h") });
+    [[1, v1, "v1", t.n1, t.gq1, G1, t.ok1], [2, v2, "v2", t.n2, t.gq2, G2, t.ok2]].forEach(function (r) {
+      W.eq({ title: "Direction " + r[0] + ": vehicles queued per cycle", ref: REF + "(3)", lhs: "n_" + r[0], sym: E.frac("v_" + r[0], "N"),
+        sub: E.frac(E.inp(r[1], r[2]), E.val(N, 2)), result: E.out(r[3], 2, "veh") });
+      W.eq({ title: "Direction " + r[0] + ": queue-clearance green", ref: REF + "(3)", lhs: "G_q" + r[0], sym: E.row(a, "+", b, "×", "n_" + r[0]),
+        sub: E.row(a, "+", b, "×", E.val(r[3], 2)), result: E.out(r[4], 2, "s"),
+        then: [["rounded up to a whole second, between " + gmin + " and " + gmax + " s", E.out(r[5], 0, "s")]] });
+      W.check({ title: "Direction " + r[0] + ": green clears the peak-hour queue", ref: REF + "(3)",
+        lhs: E.row("G_q" + r[0], "=", E.val(r[4], 2), E.unit("s")), op: "≤", rhs: E.row("G_" + r[0], "=", E.val(r[5]), E.unit("s")),
+        ok: r[6], yes: "OK", no: "Queue not cleared",
+        note: r[6] ? "" : "The green is held at the " + gmax + "-s maximum and still does not clear the queue." });
+    });
+
+    // ---- portable or fixed
+    var hasM = isFinite(months) && months >= 0, hasS = isFinite(svc) && svc >= 0;
+    var portM = hasM && months < 4, portS = hasS && svc > 5000;
+    W.section("Portable or fixed signal (503-7.04(02) item 3a)");
+    if (hasM) W.check({ title: "Need at one location less than four months", ref: "503-7.04(02) item 3a", lhs: E.row(E.inp(months, "months"), E.unit("months")), op: "<", rhs: E.row(4, E.unit("months")), ok: null,
+      note: portM ? "Met: a portable signal is typically less expensive." : "Not met." });
+    if (hasS) W.check({ title: "Cost to bring electric service more than $5,000", ref: "503-7.04(02) item 3a", lhs: E.row(E.t("$"), E.inp(svc, "svc")), op: ">", rhs: E.row(E.t("$"), 5000), ok: null,
+      note: portS ? "Met: a portable signal is typically less expensive." : "Not met." });
+    if (!hasM && !hasS) W.text("Enter the expected duration or the electric service cost to compare portable and fixed signals.");
+    W.end();
+
+    // ---- results
+    var fail = !t.ok1 || !t.ok2;
+    out += U.stats([
+      ["Green, direction 1", String(G1), "s"],
+      ["Green, direction 2", String(G2), "s"],
+      ["Yellow", String(Y), "s"],
+      ["All-red", U.fmt(AR, 1), "s"],
+      ["Cycle length", U.fmt(Cy, 1), "s"]
+    ]);
+    if (fail) {
+      var dirs = (!t.ok1 ? ["direction 1"] : []).concat(!t.ok2 ? ["direction 2"] : []).join(" and ");
+      out += U.msg("fail", "The peak-hour queue for " + dirs + " does not clear within the " + gmax + "-s maximum green for a " + CLS[cls].toLowerCase() +
+        " (" + REF + "(3)). Consider another strategy: shorten the one-lane section, move the signals closer to the work area, divert or detour traffic, or keep two lanes open during the peak hours.");
+    }
+    function dirRow(n, v, q, gq, G, ok) {
+      return ["Direction " + n + ": " + U.fmt(v, 0) + " vph, " + U.fmt(q, 1) + " veh queued per cycle", "Gq = " + U.fmt(gq, 1) + " s → G = " + G + " s " + U.badge(ok, "clears", "not cleared"),
+        "Gq = 3 + 2n; G in whole seconds, " + gmin + " to " + gmax + " s", "gov"];
+    }
+    out += U.kv([
+      ["Functional class", CLS[cls], ""],
+      ["Minimum green", gmin + " s", REF + "(2)"],
+      ["Maximum green", gmax + " s", REF + "(3)"],
+      ["Yellow change interval", Y + " s", REF + "(4): " + spd + " mph approach speed limit"],
+      ["All-red clearance", U.fmt(AR, 1) + " s", REF + "(5): " + U.fmt(d, 0) + " ft ÷ (1.467 × " + U.fmt(vwz, 0) + " mph)"],
+      dirRow(1, v1, t.n1, t.gq1, G1, t.ok1),
+      dirRow(2, v2, t.n2, t.gq2, G2, t.ok2),
+      ["Cycle length", U.fmt(Cy, 1) + " s", "C = G1 + G2 + 2(Y + AR) (not from the IDM)", "gov"],
+      ["Cycles per hour", U.fmt(N, 1), "N = 3600 / C"],
+      ["Iteration passes", String(t.iters.length), "Greens in whole seconds (not from the IDM)"]
+    ]);
+
+    // signal type
+    var typeRows = [];
+    if (hasM) typeRows.push(["Duration at the location", U.fmt(months, months % 1 ? 1 : 0) + " months " + (portM ? "(&lt; 4)" : "(≥ 4)"), "503-7.04(02) item 3a"]);
+    if (hasS) typeRows.push(["Electric service cost, fixed signal", "$" + U.fmt(svc, 0) + " " + (portS ? "(&gt; $5,000)" : "(≤ $5,000)"), "503-7.04(02) item 3a"]);
+    if (typeRows.length) out += "<h3 style='margin-top:14px'>Portable or fixed signal</h3>" + U.kv(typeRows);
+    var conc = " District Traffic Engineer concurrence is required before the portable signal pay item goes into the contract; submit the Temporary Traffic Signal Type Determination form before Stage 2 plan review (503-7.04(02) item 3b).";
+    if (portM || portS) out += U.msg("info", "A portable signal is typically less expensive here (" + [portM ? "need under four months" : "", portS ? "electric service over $5,000" : ""].filter(Boolean).join("; ") + ")." + conc);
+    else if (hasM && hasS) out += U.msg("info", "Neither item 3a condition is met (four months or more, service $5,000 or less): a fixed temporary signal may be more cost-effective. Compare the costs and show the service point on the plans (503-7.04(02) item 4).");
+    else if (hasM || hasS) out += U.msg("info", "The entered " + (hasM ? "duration" : "service cost") + " does not meet item 3a; enter the " + (hasM ? "electric service cost" : "expected duration") + " to complete the comparison (503-7.04(02) item 3a).");
+    else out += U.msg("info", "Portable or fixed: a portable signal is typically less expensive when the need at one location is under four months or the electric service for a fixed signal costs more than $5,000 (503-7.04(02) item 3a).");
+
+    out += U.msg("info", "Confirm the peak-hour queue (" + U.fmt(t.n1, 1) + " and " + U.fmt(t.n2, 1) + " vehicles per cycle) will not reach an adjacent intersection; if it will, coordinate the temporary signal with the adjacent signal (" + REF + "(5)). The IDM gives no vehicle length, so the queue is not converted to feet.");
+    out += U.msg("info", "Coordinate the timing with the INDOT Signal Systems Engineer and complete the Temporary Signal Timing Plan, RSP 801-T-212 (503-7.04(02) item 6). Provide vehicle detection and show the method on the plans (" + REF + "(1)).");
+    out += U.msg("info", "The 4-s and 5-s yellow values are stated for rural state highways (" + REF + "(4)); on other roads base the yellow on the approach speed with the Signal Systems Engineer.");
+    if (!vBlank && vwz > spd) out += U.msg("warn", "The operating speed through the work zone (" + vwz + " mph) is higher than the approach speed limit (" + spd + " mph). Check the input: a higher speed gives a shorter all-red.");
+
+    U.$("results").innerHTML = out;
+    draw1(d, v1, v2, AR, vwz);
+    draw2({ G1: G1, G2: G2, Y: Y, AR: AR, C: Cy });
+  }
+
+  // ------------------------------------------------------------ diagram 1: plan of the one-lane section
+  function hatch(svg, id) {
+    var d = U.el(svg, "defs");
+    var p = U.el(d, "pattern", { id: id, patternUnits: "userSpaceOnUse", width: 8, height: 8, patternTransform: "rotate(45)" });
+    U.el(p, "rect", { x: 0, y: 0, width: 8, height: 8, fill: "var(--warn-soft)" });
+    U.el(p, "line", { x1: 0, y1: 0, x2: 0, y2: 8, stroke: "var(--warn)", "stroke-width": 2 });
+  }
+  function signal(svg, x, y, lit) {
+    U.el(svg, "rect", { x: x, y: y, width: 14, height: 36, rx: 2, fill: "var(--ink-2)" });
+    [["red", "var(--fail)", 6], ["yellow", "var(--mark)", 18], ["green", "var(--pass)", 30]].forEach(function (c) {
+      U.el(svg, "circle", { cx: x + 7, cy: y + c[2], r: 4.5, fill: c[1], opacity: lit === c[0] ? 1 : 0.25 });
+    });
+  }
+  function draw1(d, v1, v2, AR, vwz) {
+    var Wd = 900, Hd = 270, svg = U.svg("dia", Wd, Hd);
+    U.defs(svg);
+    hatch(svg, "tsHatch");
+    var lane = 40, yT = 92, yC = yT + lane, yB = yC + lane, xs1 = 200, xs2 = 700, xw1 = 255, xw2 = 650;
+    U.el(svg, "rect", { x: 0, y: yT, width: Wd, height: 2 * lane, fill: "var(--road)" });
+    U.line(svg, 0, yT, Wd, yT, "var(--ink-2)", 1.5);
+    U.line(svg, 0, yB, Wd, yB, "var(--ink-2)", 1.5);
+    // centerline: double yellow outside the one-lane section
+    [[0, xs1], [xs2, Wd]].forEach(function (s) {
+      U.line(svg, s[0], yC - 2, s[1], yC - 2, "var(--mark)", 1.5);
+      U.line(svg, s[0], yC + 2, s[1], yC + 2, "var(--mark)", 1.5);
+    });
+    // work area with short tapers, devices along its edge
+    var pts = [[xw1 - 40, yB], [xw1, yC + 5], [xw2, yC + 5], [xw2 + 30, yB]];
+    U.el(svg, "polygon", { points: pts.map(function (p) { return p.join(","); }).join(" "), fill: "url(#tsHatch)", stroke: "var(--warn)", "stroke-width": 1 });
+    U.text(svg, (xw1 + xw2) / 2, yC + 25, "work area (lane closed)", { anchor: "middle", size: 12, fill: "var(--ink)" });
+    for (var x = xw1 - 40; x <= xw2 + 30; x += 22) {
+      var yy = x < xw1 ? yB - (x - (xw1 - 40)) / 40 * (yB - yC - 5) : (x > xw2 ? yC + 5 + (x - xw2) / 30 * (yB - yC - 5) : yC + 5);
+      U.el(svg, "circle", { cx: x, cy: yy, r: 3, fill: "var(--sight)" });
+    }
+    // stop bars
+    U.line(svg, xs1, yC + 2, xs1, yB - 1, "#fff", 4);
+    U.line(svg, xs2, yT + 1, xs2, yC - 2, "#fff", 4);
+    // signals: direction 1 on its right (below the road), direction 2 on its right (above the road)
+    signal(svg, xs1 - 22, yB + 8, "green");
+    signal(svg, xs2 + 8, yT - 44, "red");
+    U.text(svg, xs1 + 8, yB + 30, "signal 1", { size: 11 });
+    U.text(svg, xs2 + 28, yT - 22, "signal 2", { size: 11 });
+    // traffic paths
+    var p1 = U.path(svg, "M 30 " + (yC + lane / 2) + " L " + (xs1 - 10) + " " + (yC + lane / 2) + " C " + (xs1 + 25) + " " + (yC + lane / 2) + " " + (xs1 + 20) + " " + (yT + lane / 2) + " " + (xw1 + 10) + " " + (yT + lane / 2) +
+      " L " + (xw2 + 10) + " " + (yT + lane / 2) + " C " + (xw2 + 60) + " " + (yT + lane / 2) + " " + (xw2 + 55) + " " + (yC + lane / 2) + " " + (xw2 + 110) + " " + (yC + lane / 2) + " L " + (Wd - 40) + " " + (yC + lane / 2),
+      "var(--pass)", 2.5);
+    p1.setAttribute("marker-end", "url(#arr-ink)");
+    var p2 = U.path(svg, "M " + (Wd - 30) + " " + (yT + lane / 2 - 8) + " L " + (xs2 + 14) + " " + (yT + lane / 2 - 8), "var(--fail)", 2, null, "8 6");
+    p2.setAttribute("marker-end", "url(#arr-ink)");
+    var p3 = U.path(svg, "M " + (xs2 - 10) + " " + (yT + lane / 2 - 8) + " L 40 " + (yT + lane / 2 - 8), "var(--ink-3)", 1.5, null, "4 6");
+    p3.setAttribute("marker-end", "url(#arr-ink)");
+    U.text(svg, 12, yB + 22, "Direction 1 →  " + (isFinite(v1) ? U.fmt(v1, 0) + " vph" : "-- vph"), { size: 12, fill: "var(--ink)" });
+    U.text(svg, Wd - 20, yT - 52, "← Direction 2  " + (isFinite(v2) ? U.fmt(v2, 0) + " vph" : "-- vph") + "  (waits, then uses the same lane)", { anchor: "end", size: 12, fill: "var(--ink)" });
+    // distance
+    U.line(svg, xs1, yB, xs1, yB + 78, "var(--ink-3)", 1, "4 4");
+    U.line(svg, xs2, yC, xs2, yB + 78, "var(--ink-3)", 1, "4 4");
+    var dl = isFinite(d) && d > 0 ? "d = " + U.fmt(d, 0) + " ft, stop bar to stop bar" : "d = -- ft";
+    U.dim(svg, xs1, yB + 72, xs2, yB + 72, dl, { dy: -6, size: 12 });
+    U.text(svg, (xs1 + xs2) / 2, yB + 92, "all-red AR = d / (1.467 × " + U.fmt(vwz, 0) + " mph) = " + (isFinite(AR) ? U.fmt(AR, 1) : "--") + " s", { anchor: "middle", size: 11, fill: "var(--ink-2)" });
+  }
+
+  // ------------------------------------------------------------ diagram 2: timing bars over one cycle
+  function draw2(t) {
+    var Wd = 900, Hd = 220, svg = U.svg("dia2", Wd, Hd);
+    U.defs(svg);
+    if (!t) { U.text(svg, Wd / 2, Hd / 2, "Enter both volumes and the distance to draw the cycle.", { anchor: "middle", size: 13 }); return; }
+    var x0 = 120, x1 = 870, sc = (x1 - x0) / t.C, rows = [{ y: 40, name: "Direction 1" }, { y: 104, name: "Direction 2" }], bh = 36;
+    var GRN = "var(--pass)", YEL = "var(--mark)", RED = "var(--fail)";
+    var a1 = t.G1 + t.Y, a2 = a1 + t.AR, b1 = a2 + t.G2, b2 = b1 + t.Y;
+    var segs = [
+      [[0, t.G1, GRN, "G1 = " + t.G1 + " s"], [t.G1, a1, YEL, "Y " + t.Y], [a1, t.C, RED, "red " + U.fmt(t.C - a1, 1) + " s"]],
+      [[0, a2, RED, "red " + U.fmt(a2, 1) + " s"], [a2, b1, GRN, "G2 = " + t.G2 + " s"], [b1, b2, YEL, "Y " + t.Y], [b2, t.C, RED, ""]]
+    ];
+    // all-red bands across both rows
+    [[a1, a2], [b2, t.C]].forEach(function (s, i) {
+      U.el(svg, "rect", { x: x0 + s[0] * sc, y: 26, width: (s[1] - s[0]) * sc, height: rows[1].y + bh - 26 + 6, fill: "none", stroke: "var(--ink-2)", "stroke-width": 1, "stroke-dasharray": "4 3" });
+      U.text(svg, i === 1 ? x0 + s[1] * sc : x0 + (s[0] + s[1]) / 2 * sc, 20,"all-red " + U.fmt(t.AR, 1) + " s", { anchor: i === 1 ? "end" : "middle", size: 11, fill: "var(--ink-2)" });
+    });
+    rows.forEach(function (r, i) {
+      U.text(svg, x0 - 10, r.y + bh / 2 + 5, r.name, { anchor: "end", size: 12, fill: "var(--ink)" });
+      segs[i].forEach(function (s) {
+        var w = (s[1] - s[0]) * sc;
+        U.el(svg, "rect", { x: x0 + s[0] * sc, y: r.y, width: Math.max(w, 0), height: bh, fill: s[2] });
+        var lbl = s[3], fill = s[2] === YEL ? "#1d2320" : "var(--bg)";
+        if (lbl && w > lbl.length * 7 + 4) U.text(svg, x0 + (s[0] + s[1]) / 2 * sc, r.y + bh / 2 + 5, lbl, { anchor: "middle", size: 11, fill: fill });
+        else if (s[2] === YEL && w > 10) U.text(svg, x0 + (s[0] + s[1]) / 2 * sc, r.y + bh / 2 + 5, String(t.Y), { anchor: "middle", size: 11, fill: fill });
+      });
+    });
+    // time axis
+    var yA = rows[1].y + bh + 14, step = t.C > 150 ? 20 : 10;
+    U.line(svg, x0, yA, x1, yA, "var(--ink-3)", 1);
+    for (var s = 0; s <= t.C + 1e-9; s += step) {
+      U.line(svg, x0 + s * sc, yA, x0 + s * sc, yA + 5, "var(--ink-3)", 1);
+      if (t.C - s > step * 0.4 || s === 0) U.text(svg, x0 + s * sc, yA + 17, String(s), { anchor: "middle", size: 10, fill: "var(--ink-3)" });
+    }
+    U.text(svg, x1, yA + 17, U.fmt(t.C, 1) + " s", { anchor: "end", size: 10, fill: "var(--ink-3)" });
+    U.dim(svg, x0, yA + 34, x1, yA + 34, "cycle C = " + t.G1 + " + " + t.G2 + " + 2 × (" + t.Y + " + " + U.fmt(t.AR, 1) + ") = " + U.fmt(t.C, 1) + " s", { dy: 15, size: 12 });
+  }
+
+  U.bind(compute);
+})();
+</script>
+</body>
+</html>

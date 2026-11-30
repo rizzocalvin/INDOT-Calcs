@@ -44,6 +44,20 @@
         ["length-of-need.html", "Guardrail Length of Need", "Eqs. 49-4.1 to 49-4.4 with Fig. 49-4E runout lengths and shy-line offsets."],
         ["flare-rate.html", "Barrier Flare Rates", "Fig. 49-4F flare rates inside and outside the shy line, with flare length."]
       ]
+    },
+    {
+      id: "mot", name: "Maintenance of Traffic", blurb: "Work-zone tapers, buffers, devices and signs; temporary signal timing; detour cost and capacity; construction-zone speed, widths, drop-offs, barrier and temporary curves.",
+      chapters: "IDM Ch. 503, IMUTCD Part 6",
+      pages: [
+        ["lane-closure.html", "Lane Closure Layout", "Tapers (IMUTCD Table 6B-4, Fig. 503-7D), buffer (Table 6B-2), device spacing (Fig. 503-7F), advance signs (Fig. 503-7B), arrow board."],
+        ["temp-signal.html", "Temporary Signal Timing (One-Lane, Two-Way)", "Minimum and maximum green, queue clearance Gq = 3 + 2n, yellow and all-red (503-7.04(02))."],
+        ["detour-cost.html", "Detour User Cost", "Daily cost of lost time and extra distance for up to three detour routes (503-2.07(02))."],
+        ["wz-speed.html", "Construction-Zone Speed", "Design speed limits (503-3.04(01)) and suggested work-zone and work-site speed limits (Fig. 503-7A)."],
+        ["wz-width.html", "Work-Zone Lane & Shoulder Widths", "Minimum lane, shoulder and offset widths, wide-load signing and capacity-analysis triggers (503-3.04(02))."],
+        ["dropoff.html", "Pavement Drop-Off & Temporary Barrier", "Drop-off treatment (Fig. 503-3F), construction clear zone (Fig. 503-3E), barrier flare (Fig. 503-3C) and deflection."],
+        ["temp-curves.html", "Temporary Roadway Curves", "Minimum radius and superelevation (Fig. 503-3B) and sag vertical curves (Fig. 503-3D) for runarounds and crossovers."],
+        ["detour-capacity.html", "Detour Route Capacity", "Detour demand against typical capacity (Fig. 503-2A), including two-way stop approaches."]
+      ]
     }
   ];
 
@@ -267,7 +281,7 @@
       '<div class="tiles">' + sec.pages.map(function (p) {
         return '<a class="tile" href="' + p[0] + '"><h2>' + esc(p[1]) + "</h2><p>" + esc(p[2]) + "</p></a>";
       }).join("") + "</div>";
-    var chs = { alignment: ["42", "44", "305"], "cross-section": ["45", "53", "54", "55", "56", "305"], intersections: ["46", "502"], roadside: ["49"] }[id];
+    var chs = { alignment: ["42", "44", "305"], "cross-section": ["45", "53", "54", "55", "56", "305"], intersections: ["46", "502"], roadside: ["49"], mot: ["503"] }[id];
     UI.footer(chs);
     document.title = sec.name + " | INDOT IDM Calculators";
   };

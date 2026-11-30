@@ -13,11 +13,12 @@ fs.readdirSync(path.join(root, "help")).filter(function (f) { return /^defs-.*\.
 var H = window.IDMHelp, fail = 0, pass = 0;
 function bad(m) { fail++; console.log("FAIL " + m); }
 
-["alignment", "cross-section", "intersections", "roadside"].forEach(function (sec) {
+["alignment", "cross-section", "intersections", "roadside", "mot"].forEach(function (sec) {
   fs.readdirSync(path.join(root, sec)).filter(function (f) { return f !== "index.html" && /\.html$/.test(f); }).forEach(function (f) {
     var key = sec + "/" + f, html = fs.readFileSync(path.join(root, sec, f), "utf8");
     if (html.indexOf("js/help.js") < 0) bad(key + " does not load js/help.js");
     if (html.indexOf("help/defs-" + sec + ".js") < 0) bad(key + " does not load help/defs-" + sec + ".js");
+    if (sec === "mot" && html.indexOf("help/defs-mot-" + f.replace(/\.html$/, "") + ".js") < 0) bad(key + " does not load its own help/defs-mot-" + f.replace(/\.html$/, "") + ".js");
     var m = H.map[key] || {};
     var ids = [], re = /<(?:input|select)[^>]*\bid="([^"]+)"/g, x;
     while ((x = re.exec(html))) ids.push(x[1]);

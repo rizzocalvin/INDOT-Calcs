@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detour User Cost</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-root="..">
+<main class="wrap">
+  <h1>Detour User Cost</h1>
+  <p class="lede">Compares the daily detour user cost (cost of lost time plus cost of extra distance) for up to three detour routes by the equations in 503-2.07(02), and adds the closure duration and the cost of improvements needed along each route.</p>
+
+  <div class="calc-grid">
+    <section class="card inputs">
+      <h2>Inputs</h2>
+      <fieldset><legend>Normal route and traffic</legend>
+        <div class="field"><label for="veh">Vehicles detoured per day</label><input id="veh" type="number" step="100" min="0" value="4000"></div>
+        <div class="field"><label for="Lw">Length of the closed section (mi)<small>Normal (non-detour) route between the points where the detour leaves and rejoins it</small></label><input id="Lw" type="number" step="0.1" min="0" value="2.0"></div>
+        <div class="field"><label for="Sw">Average travel speed on that section (mph)</label><input id="Sw" type="number" step="1" min="1" value="50"></div>
+      </fieldset>
+      <fieldset><legend>Unit costs and duration</legend>
+        <div class="field"><label for="vot">Value of motorist time ($ per vehicle-hour)<small>IDM: $9 to $30; $16 may be used</small></label><input id="vot" type="number" step="0.5" min="0"></div>
+        <div class="field"><label for="voc">Vehicle operating expense ($ per mile)<small>Most recent IRS standard mileage rate</small></label><input id="voc" type="number" step="0.01" min="0"></div>
+        <div class="field"><label for="days">Closure duration (days)</label><input id="days" type="number" step="1" min="0" value="90"></div>
+      </fieldset>
+      <fieldset><legend>Detour route 1</legend>
+        <div class="field"><label for="L1">Detour length (mi)</label><input id="L1" type="number" step="0.1" min="0" value="6.5"></div>
+        <div class="field"><label for="S1">Average detour travel speed (mph)</label><input id="S1" type="number" step="1" min="1" value="45"></div>
+        <div class="field"><label for="X1">Cost of improvements along the detour ($)<small>Blank = none</small></label><input id="X1" type="number" step="1000" min="0" placeholder="0"></div>
+      </fieldset>
+      <fieldset><legend>Detour route 2 (optional)</legend>
+        <div class="field"><label for="L2">Detour length (mi)<small>Blank = route not used</small></label><input id="L2" type="number" step="0.1" min="0" value="5.0"></div>
+        <div class="field"><label for="S2">Average detour travel speed (mph)</label><input id="S2" type="number" step="1" min="1" value="35"></div>
+        <div class="field"><label for="X2">Cost of improvements along the detour ($)</label><input id="X2" type="number" step="1000" min="0" value="15000"></div>
+      </fieldset>
+      <fieldset><legend>Detour route 3 (optional)</legend>
+        <div class="field"><label for="L3">Detour length (mi)<small>Blank = route not used</small></label><input id="L3" type="number" step="0.1" min="0" placeholder="not used"></div>
+        <div class="field"><label for="S3">Average detour travel speed (mph)</label><input id="S3" type="number" step="1" min="1" placeholder="not used"></div>
+        <div class="field"><label for="X3">Cost of improvements along the detour ($)</label><input id="X3" type="number" step="1000" min="0" placeholder="0"></div>
+      </fieldset>
+    </section>
+    <section class="card">
+      <h2>Results</h2>
+      <div id="results"></div>
+    </section>
+  </div>
+
+  <section class="card diagram">
+    <h2>Diagram: normal route and detour routes</h2>
+    <svg id="dia" aria-label="Plan of the normal route with the closed section and the detour routes"></svg>
+    <div class="cap">Schematic plan, not to scale. Each detour leaves the normal route before the closed section and rejoins it after; the height of each loop is drawn in proportion to its extra distance. The route with the lowest total cost is drawn in green.</div>
+  </section>
+
+  <section class="card diagram">
+    <h2>Diagram: daily detour user cost by route</h2>
+    <svg id="dia2" aria-label="Stacked bars of daily cost of lost time and extra distance for each route"></svg>
+    <div class="cap">Daily detour user cost per route, split into the cost of lost time and the cost of extra distance. The one-time cost of improvements along the detour is not part of the daily bar; it is added to the total.</div>
+  </section>
+
+  <section class="card context">
+    <h2>Context and assumptions</h2>
+    <h3>503-2.07(02), Detour Cost Evaluation</h3>
+    <div class="eq">Detour user cost = cost in lost time + cost in extra distance traveled</div>
+    <ul>
+      <li>Cost of lost time = vehicles detoured × increase in travel time per vehicle × value of motorist time.</li>
+      <li>Increase in travel time = (length of detour / average detour travel speed) − (length of work zone / average travel speed through the work zone).</li>
+      <li>Cost in extra distance = vehicles detoured × net increase in length of travel × vehicle operating expense. The net increase is the detour distance minus the non-detour distance.</li>
+      <li>Value of motorist time: USDOT estimates $9 to $30 per hour per vehicle (local or intercity, personal or business); $16 per hour per vehicle may be used.</li>
+      <li>Vehicle operating expense (fuel, maintenance, depreciation): use the most recent IRS standard mileage rate, for example $0.70 per mile for 2025.</li>
+      <li>The cost of improvements needed along the detour (repaving, widening, signal upgrades) must be included. Indiana law has specific reimbursement requirements when a county road is used as an official or unofficial detour. Consider the impact on the community and local businesses.</li>
+    </ul>
+    <h3>Related sections</h3>
+    <ul>
+      <li>503-2.07(03) item 2: supplemental detour user-cost calculations are required when an exit or entrance ramp in the construction zone is closed; for an exit-ramp closure, delete the exit-ramp volume from the mainline input volume. Compare strategies on the user cost over the entire construction period.</li>
+      <li>503-2.05(02) item 1: a complete closure with a detour may not be viable when the detour is needed for no more than seven days, particularly if the detour route needs modifications. Check the detour route capacity as well (Figure 503-2A; see the Detour Route Capacity page).</li>
+      <li>503-2.07: when more than one detour route is viable, the analysis may be a simple calculation of the additional travel time; the Highway Capacity Manual and HCS may be used to estimate travel times.</li>
+    </ul>
+    <h3>Not from the IDM</h3>
+    <ul>
+      <li>The total over the duration (daily cost × days + improvements) and the choice of the route with the lowest total are a convenience of this page; the IDM gives the daily equations and says improvement costs must be included.</li>
+      <li>The page applies one vehicles-per-day value to every route and does not discount costs over time.</li>
+    </ul>
+  </section>
+</main>
+<script src="../data/sources.js"></script>
+<script src="../data/mot.js"></script>
+<script src="../js/calcs.js"></script>
+<script src="../js/calcs-mot.js"></script>
+<script src="../js/help.js"></script>
+<script src="../help/defs-common.js"></script>
+<script src="../help/defs-mot.js"></script>
+<script src="../help/defs-mot-detour-cost.js"></script>
+<script src="../js/steps.js"></script>
+<script src="../data/links.js"></script>
+<script src="../js/refs.js"></script>
+<script src="../js/common.js"></script>
+<script>
+(function () {
+  var U = IDMUI, C = IDMCalc, M = IDM.mot;
+  U.page({ section: "mot", title: "Detour User Cost", chapters: ["503"] });
+  var D = M.detour;
+  if (U.$("vot").value === "") U.$("vot").value = D.valueTime;
+  if (U.$("voc").value === "") U.$("voc").value = D.mileage.toFixed(2);
+  U.$("vot").placeholder = String(D.valueTime);
+  U.$("voc").placeholder = D.mileage.toFixed(2);
+
+  function money(x, dec) {
+    if (!isFinite(x)) return "--";
+    return (x < 0 ? "−$" : "$") + U.fmt(Math.abs(x), dec === undefined ? 0 : dec);
+  }
+  function ok(x) { return isFinite(x) && x > 0; }
+
+  function compute() {
+    var veh = U.num("veh"), Lw = U.num("Lw"), Sw = U.num("Sw"), vot = U.num("vot"), voc = U.num("voc"), days = U.num("days");
+    var W = IDMSteps.start(), E = IDMSteps.E, out = "";
+    var missing = [];
+    if (!(isFinite(veh) && veh >= 0)) missing.push("vehicles detoured per day");
+    if (!(isFinite(Lw) && Lw >= 0)) missing.push("length of the closed section");
+    if (!ok(Sw)) missing.push("average travel speed on the closed section");
+    if (!(isFinite(vot) && vot >= 0)) missing.push("value of motorist time");
+    if (!(isFinite(voc) && voc >= 0)) missing.push("vehicle operating expense");
+
+    // routes
+    var routes = [], notes = [];
+    [1, 2, 3].forEach(function (i) {
+      var Ld = U.num("L" + i), Sd = U.num("S" + i), X = U.num("X" + i);
+      if (!isFinite(Ld) && i > 1) return;
+      if (!ok(Ld) || !ok(Sd)) { notes.push("Route " + i + ": enter the detour length and the average detour speed (both greater than 0)."); return; }
+      routes.push({ i: i, Ld: Ld, Sd: Sd, X: isFinite(X) && X > 0 ? X : 0, Xin: isFinite(X) });
+    });
+
+    if (missing.length || !routes.length) {
+      out += U.msg("info", missing.length ? "Enter the " + missing.join(", ") + "." : "Enter at least one detour route.");
+      notes.forEach(function (n) { out += U.msg("info", n); });
+      U.$("results").innerHTML = out;
+      W.end("Enter the inputs to see the calculation.");
+      draw([], Lw, Sw, null); draw2([], null);
+      return;
+    }
+
+    var hasDays = isFinite(days) && days > 0;
+    routes.forEach(function (r) {
+      var c = C.detourCost({ veh: veh, Ld: r.Ld, Sd: r.Sd, Lw: Lw, Sw: Sw, vot: vot, voc: voc });
+      r.c = c;
+      r.total = hasDays ? c.daily * days + r.X : c.daily + r.X;
+    });
+    // lowest total (daily cost if no duration is given)
+    var best = routes.slice().sort(function (a, b) { return a.total - b.total; })[0];
+
+    // ---- calculation steps
+    var tw = Lw / Sw;
+    W.section("Normal route (503-2.07(02))");
+    W.eq({ title: "Travel time on the closed section", ref: "503-2.07(02)", lhs: "T_w", sym: E.frac("L_w", "S_w"), sub: E.frac(E.inp(Lw, "Lw"), E.inp(Sw, "Sw")), result: E.out(tw, 4, "h"),
+      then: ["× 60", E.out(tw * 60, 1, "min")], note: "L<sub>w</sub> = length of the work zone (closed section of the normal route), S<sub>w</sub> = average travel speed through it." });
+    routes.forEach(function (r) {
+      var c = r.c, i = r.i, td = r.Ld / r.Sd;
+      W.section("Route " + i);
+      W.eq({ title: "Increase in travel time per vehicle", ref: "503-2.07(02)", lhs: "ΔT", sym: E.row(E.frac("L_d", "S_d"), "−", E.frac("L_w", "S_w")),
+        sub: E.row(E.frac(E.inp(r.Ld, "L" + i), E.inp(r.Sd, "S" + i)), "−", E.frac(E.inp(Lw, "Lw"), E.inp(Sw, "Sw"))),
+        result: E.row(E.val(td, 4), "−", E.val(tw, 4), "=", E.out(c.dT, 4, "h")), then: ["× 60", E.out(c.dT * 60, 1, "min")] });
+      W.eq({ title: "Cost of lost time", ref: "503-2.07(02)", lhs: E.t("lost time"), sym: E.row(E.t("vehicles"), "×", "ΔT", "×", E.t("value of time")),
+        sub: E.row(E.inp(veh, "veh"), "×", E.val(c.dT, 4), "×", E.inp(vot, "vot")), result: E.row(E.out(money(c.time)), E.unit("per day")) });
+      W.eq({ title: "Net increase in length of travel", ref: "503-2.07(02)", lhs: "ΔL", sym: E.row("L_d", "−", "L_w"), sub: E.row(E.inp(r.Ld, "L" + i), "−", E.inp(Lw, "Lw")), result: E.out(c.dL, 2, "mi") });
+      W.eq({ title: "Cost in extra distance traveled", ref: "503-2.07(02)", lhs: E.t("extra distance"), sym: E.row(E.t("vehicles"), "×", "ΔL", "×", E.t("operating expense")),
+        sub: E.row(E.inp(veh, "veh"), "×", E.val(c.dL, 2), "×", E.inp(voc, "voc")), result: E.row(E.out(money(c.dist)), E.unit("per day")) });
+      W.eq({ title: "Daily detour user cost", ref: "503-2.07(02)", lhs: E.t("daily cost"), sym: E.row(E.t("lost time"), "+", E.t("extra distance")),
+        sub: E.row(E.val(c.time, 0), "+", E.val(c.dist, 0)), result: E.row(E.out(money(c.daily)), E.unit("per day")) });
+      if (hasDays) W.eq({ title: "Total over the closure, with improvements", ref: "503-2.07(02); total not from the IDM", lhs: E.t("total"), sym: E.row(E.t("daily cost"), "×", E.t("days"), "+", E.t("improvements")),
+        sub: E.row(E.val(c.daily, 0), "×", E.inp(days, "days"), "+", r.Xin ? E.inp(r.X, "X" + i) : E.val(0, 0)), result: E.out(money(r.total)) });
+      else W.eq({ title: "Daily cost plus improvements (no duration entered)", ref: "503-2.07(02)", lhs: E.t("total"), sym: E.row(E.t("daily cost"), "+", E.t("improvements")),
+        sub: E.row(E.val(c.daily, 0), "+", r.Xin ? E.inp(r.X, "X" + i) : E.val(0, 0)), result: E.out(money(r.total)) });
+    });
+    if (routes.length > 1) {
+      W.section("Comparison");
+      W.lookup({ title: "Route with the lowest total", ref: "not from the IDM", gov: true,
+        html: E.row.apply(null, routes.map(function (r, k) { return E.row(E.t((k ? "; " : "") + "Route " + r.i + ":"), E.val(r.total, 0)); })),
+        result: E.row(E.t("Route " + best.i), E.out(money(best.total))) });
+    }
+    W.end();
+
+    // ---- results
+    var bc = best.c;
+    out += U.stats([
+      ["Daily cost, Route " + best.i + (routes.length > 1 ? " (lowest total)" : ""), money(bc.daily), "per day"],
+      [hasDays ? "Total over " + U.fmt(days, 0) + " days + improvements" : "Daily cost + improvements", money(best.total), ""],
+      ["Extra time per vehicle, Route " + best.i, U.fmt(bc.dT * 60, 1), "min"]
+    ]);
+    routes.forEach(function (r) {
+      if (r.c.dT <= 0 || r.c.dL <= 0) out += U.msg("warn", "Route " + r.i + ": the detour is not longer than the normal route (" +
+        (r.c.dT <= 0 ? "travel time change " + U.fmt(r.c.dT * 60, 1) + " min" : "") + (r.c.dT <= 0 && r.c.dL <= 0 ? ", " : "") +
+        (r.c.dL <= 0 ? "distance change " + U.fmt(r.c.dL, 2) + " mi" : "") + "). Check the inputs: a negative change gives a negative cost.");
+    });
+    if (vot < D.valueTimeRange[0] || vot > D.valueTimeRange[1]) out += U.msg("warn", "The value of motorist time entered ($" + U.fmt(vot, 2) + ") is outside the USDOT range of $" + D.valueTimeRange[0] + " to $" + D.valueTimeRange[1] + " per hour per vehicle cited in 503-2.07(02).");
+    notes.forEach(function (n) { out += U.msg("info", n); });
+
+    var cols = routes.map(function (r) { return "Route " + r.i + (routes.length > 1 && r === best ? " (lowest)" : ""); });
+    function row(label, f, cls) { return { cells: [label].concat(routes.map(f)), cls: cls }; }
+    out += U.table([""].concat(cols), [
+      row("Detour length, average speed", function (r) { return U.fmt(r.Ld, 2) + " mi at " + U.fmt(r.Sd, 0) + " mph"; }),
+      row("Detour travel time", function (r) { return U.fmt(r.Ld / r.Sd * 60, 1) + " min"; }),
+      row("Normal travel time (" + U.fmt(Lw, 2) + " mi at " + U.fmt(Sw, 0) + " mph)", function () { return U.fmt(tw * 60, 1) + " min"; }),
+      row("Increase in travel time per vehicle", function (r) { return U.fmt(r.c.dT * 60, 1) + " min"; }),
+      row("Net increase in length of travel", function (r) { return U.fmt(r.c.dL, 2) + " mi"; }),
+      row("Cost of lost time per day", function (r) { return money(r.c.time); }),
+      row("Cost in extra distance per day", function (r) { return money(r.c.dist); }),
+      row("Daily detour user cost", function (r) { return "<b>" + money(r.c.daily) + "</b>"; }),
+      row(hasDays ? "Daily cost × " + U.fmt(days, 0) + " days" : "Duration", function (r) { return hasDays ? money(r.c.daily * days) : "not entered"; }),
+      row("Improvements along the detour", function (r) { return money(r.X); }),
+      row(hasDays ? "Total" : "Daily cost + improvements", function (r) { return "<b>" + money(r.total) + "</b>"; }, "gov")
+    ]);
+    out += U.kv([
+      ["Value of motorist time", "$" + U.fmt(vot, 2) + " per veh-h", "503-2.07(02): USDOT $" + D.valueTimeRange[0] + " to $" + D.valueTimeRange[1] + "; $" + D.valueTime + " may be used"],
+      ["Vehicle operating expense", "$" + U.fmt(voc, 2) + " per mi", "503-2.07(02): most recent IRS standard mileage rate ($" + D.mileage.toFixed(2) + " for " + D.mileageYear + ")"],
+      [routes.length > 1 ? "Lowest total: Route " + best.i : "Total: Route " + best.i, money(best.total), hasDays ? "Daily cost × days + improvements (total not from the IDM)" : "No duration entered: daily cost + improvements", "gov"]
+    ]);
+    if (hasDays && days <= 7) out += U.msg("info", "A closure of 7 days or less: 503-2.05(02) item 1b says a complete closure with a detour may not be viable for a detour needed no more than seven days, particularly if the detour route needs modifications or significant work.");
+    out += U.msg("info", "Indiana law has specific reimbursement requirements when a county road is used as an official or unofficial detour; a local road used as an official detour needs a signed agreement with the agency of jurisdiction (503-2.05(02) item 1c). Consider the impact of the detour on the community and local businesses (503-2.07(02)).");
+    out += U.msg("info", "If an exit ramp is closed, supplemental detour user-cost calculations are required and the exit-ramp volume should be deleted from the mainline volume (503-2.07(03) item 2). Check the detour route capacity against Figure 503-2A.");
+    U.$("results").innerHTML = out;
+    draw(routes, Lw, Sw, best);
+    draw2(routes, best);
+  }
+
+  // ---- Diagram 1: schematic plan
+  function draw(routes, Lw, Sw, best) {
+    var Wd = 900, n = routes.length, up = routes.filter(function (r, k) { return k !== 1; }), dn = routes.filter(function (r, k) { return k === 1; });
+    var y0 = 40 + (up.length > 1 ? 170 : up.length ? 110 : 20), H = y0 + (dn.length ? 165 : 70), svg = U.svg("dia", Wd, H);
+    var d = U.defs(svg);
+    var pat = U.el(d, "pattern", { id: "dc-hatch", patternUnits: "userSpaceOnUse", width: 8, height: 8, patternTransform: "rotate(45)" });
+    U.el(pat, "rect", { x: 0, y: 0, width: 8, height: 8, fill: "var(--road)" });
+    U.el(pat, "line", { x1: 0, y1: 0, x2: 0, y2: 8, stroke: "var(--fail)", "stroke-width": 3 });
+    var rw = 14, xa = 40, xb = Wd - 40, xc1 = 340, xc2 = 560, xo1 = 230, xo2 = 670;
+    // normal route
+    U.el(svg, "rect", { x: xa, y: y0 - rw / 2, width: xb - xa, height: rw, fill: "var(--road)" });
+    U.el(svg, "rect", { x: xc1, y: y0 - rw / 2, width: xc2 - xc1, height: rw, fill: "url(#dc-hatch)" });
+    U.line(svg, xc1, y0 - 14, xc1, y0 + 14, "var(--fail)", 3); U.line(svg, xc2, y0 - 14, xc2, y0 + 14, "var(--fail)", 3);
+    U.text(svg, xa, y0 - 14, "Normal route →", { size: 12 });
+    U.text(svg, (xc1 + xc2) / 2, y0 - 14, "ROAD CLOSED", { anchor: "middle", size: 11, fill: "var(--fail)" });
+    var lab = (isFinite(Lw) ? U.fmt(Lw, 2) + " mi" : "-- mi") + (isFinite(Sw) && Sw > 0 ? " at " + U.fmt(Sw, 0) + " mph" : "");
+    U.dim(svg, xc1, y0 + 30, xc2, y0 + 30, "closed section: " + lab, { dy: 16, size: 12 });
+    U.line(svg, xc1, y0 + 14, xc1, y0 + 36, "var(--ink-3)", 1, "4 4"); U.line(svg, xc2, y0 + 14, xc2, y0 + 36, "var(--ink-3)", 1, "4 4");
+    if (!n) { U.text(svg, Wd / 2, 30, "Enter the inputs to draw the detour routes.", { anchor: "middle", size: 12 }); return; }
+    // route 1 above, route 2 below, route 3 above (wider and higher than route 1)
+    var maxL = Math.max.apply(null, routes.map(function (r) { return Math.max(r.c.dL, 0); })) || 1;
+    var hAbove = 0;
+    routes.forEach(function (r, k) {
+      var below = k === 1, j = k === 2 ? 1 : 0;
+      var h = (below ? 62 : 40) + 50 * Math.max(r.c.dL, 0) / maxL + j * 60;
+      if (j === 1) h = Math.max(h, hAbove + 45);
+      if (!below && j === 0) hAbove = h;
+      var x1 = xo1 - j * 120, x2 = xo2 + j * 120, sgn = below ? 1 : -1;
+      var yk = y0 + sgn * h, rr = 18;
+      var isBest = best && r === best && n > 1, col = isBest ? "var(--pass)" : "var(--accent)";
+      var pth = "M" + x1 + "," + y0 + " L" + x1 + "," + (yk - sgn * rr) + " Q" + x1 + "," + yk + " " + (x1 + rr) + "," + yk +
+        " L" + (x2 - rr) + "," + yk + " Q" + x2 + "," + yk + " " + x2 + "," + (yk - sgn * rr) + " L" + x2 + "," + y0;
+      U.path(svg, pth, col, 4, "none", isBest ? "none" : "10 6");
+      // direction arrow on the far leg
+      var ax = (x1 + x2) / 2;
+      U.path(svg, "M" + (ax - 8) + "," + (yk - 6) + " L" + (ax + 4) + "," + yk + " L" + (ax - 8) + "," + (yk + 6), col, 2.5);
+      U.text(svg, ax, yk + (below ? 22 : -10), "Route " + r.i + ": " + U.fmt(r.Ld, 2) + " mi at " + U.fmt(r.Sd, 0) + " mph" + (isBest ? " (lowest total)" : ""), { anchor: "middle", size: 12, fill: col });
+      U.text(svg, ax, yk + (below ? 38 : -26), "+" + U.fmt(r.c.dL, 2) + " mi, +" + U.fmt(r.c.dT * 60, 1) + " min per vehicle", { anchor: "middle", size: 11 });
+    });
+  }
+
+  // ---- Diagram 2: stacked bars of daily cost
+  function draw2(routes, best) {
+    var Wd = 900, n = routes.length, bh = 30, gap = 22, top = 46, H = top + Math.max(n, 1) * (bh + gap) + 30, svg = U.svg("dia2", Wd, H);
+    if (!n) { U.text(svg, Wd / 2, H / 2, "Enter the inputs to compare the routes.", { anchor: "middle", size: 12 }); return; }
+    var x0 = 150, x1 = Wd - 170;
+    var maxV = Math.max.apply(null, routes.map(function (r) { return Math.max(r.c.time, 0) + Math.max(r.c.dist, 0); })) || 1;
+    var sc = (x1 - x0) / maxV;
+    // legend
+    U.el(svg, "rect", { x: x0, y: 14, width: 14, height: 12, fill: "var(--accent)" }); U.text(svg, x0 + 20, 25, "cost of lost time", { size: 11 });
+    U.el(svg, "rect", { x: x0 + 150, y: 14, width: 14, height: 12, fill: "var(--warn)" }); U.text(svg, x0 + 170, 25, "cost of extra distance", { size: 11 });
+    U.line(svg, x0, top - 6, x0, top + n * (bh + gap) - gap + 6, "var(--ink-2)", 1.2);
+    routes.forEach(function (r, k) {
+      var y = top + k * (bh + gap), t = Math.max(r.c.time, 0), dd = Math.max(r.c.dist, 0), wt = t * sc, wd = dd * sc;
+      U.text(svg, x0 - 10, y + bh / 2 + 5, "Route " + r.i, { anchor: "end", size: 12 });
+      if (wt > 0) U.el(svg, "rect", { x: x0, y: y, width: wt, height: bh, fill: "var(--accent)" });
+      if (wd > 0) U.el(svg, "rect", { x: x0 + wt, y: y, width: wd, height: bh, fill: "var(--warn)" });
+      if (wt > 70) U.text(svg, x0 + wt / 2, y + bh / 2 + 5, money(r.c.time), { anchor: "middle", size: 11, fill: "#fff" });
+      if (wd > 70) U.text(svg, x0 + wt + wd / 2, y + bh / 2 + 5, money(r.c.dist), { anchor: "middle", size: 11, fill: "#000" });
+      var isBest = best && r === best && n > 1;
+      U.text(svg, x0 + wt + wd + 8, y + bh / 2 + 5, money(r.c.daily) + " per day" + (isBest ? " (lowest total)" : ""), { size: 12, fill: isBest ? "var(--pass)" : undefined });
+      if (r.c.time < 0 || r.c.dist < 0) U.text(svg, x0 + 4, y + bh + 14, "negative component not drawn; check inputs", { size: 10, fill: "var(--warn)" });
+    });
+  }
+
+  U.bind(compute);
+})();
+</script>
+</body>
+</html>
