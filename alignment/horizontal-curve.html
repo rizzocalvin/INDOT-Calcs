@@ -79,6 +79,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-alignment.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -90,14 +91,16 @@
     var V = U.num("V"), kind = U.str("kind"), fac = U.str("fac"), R = U.num("R"), d = U.num("delta"), pi = C.parseStation(U.str("pi"));
     var t = C.superTable(kind), out = "";
     var tr = C.tableRmin(kind, V);
+    var W = IDMSteps.start(), E = IDMSteps.E;
     if (!tr) {
-      U.$("results").innerHTML = U.msg("fail", "Figure " + t.figure + " does not tabulate " + V + " mph (range " + t.speeds[0] + " to " + t.speeds[t.speeds.length - 1] + " mph).");
-      draw(R, d, null); return;
+      var noV = "Figure " + t.figure + " does not tabulate " + V + " mph (range " + t.speeds[0] + " to " + t.speeds[t.speeds.length - 1] + " mph).";
+      U.$("results").innerHTML = U.msg("fail", noV);
+      draw(R, d, null); W.clear(noV); return;
     }
     var emax = tr.e, f = tr.f;
     var Req = C.minRadius(V, emax, f);
     var ok = R >= tr.R;
-    out += U.stats([["Min. radius (table)", U.fmt(tr.R, 0), "ft"], ["Proposed R", U.fmt(R, 0), "ft"], ["Status", ok ? "OK" : "Below min."]]);
+    out += U.stats([["Min. radius (table)", U.fmt(tr.R, 0), "ft"], ["Proposed R", U.fmt(R, 0), "ft"], ["Status", !isFinite(R) ? "--" : ok ? "OK" : "Below min."]]);
     var rows = [
       ["emax / fmax", emax + "% / " + f, "Figure " + t.figure],
       ["Minimum radius, Figure " + t.figure, U.fmt(tr.R, 0) + " ft", "Tabulated at e = " + emax + "%", "gov"],
@@ -106,12 +109,41 @@
     var de = C.designE(kind, V, R);
     if (!de.error) rows.push(["Design superelevation for R", (de.row === "NC" ? "NC" : de.row === "RC" ? "RC" : de.eDesign.toFixed(1) + "%") + " (interp. " + de.eInterp.toFixed(2) + "%)", "See Superelevation page"]);
     out += U.kv(rows);
-    out += ok ? U.msg("pass", "R = " + R + " ft meets the minimum radius of " + tr.R + " ft for " + V + " mph. " + U.badge(true, "Radius OK"))
+    out += !isFinite(R) ? U.msg("warn", "Enter a radius R to check it against the minimum.") : ok ? U.msg("pass", "R = " + R + " ft meets the minimum radius of " + tr.R + " ft for " + V + " mph. " + U.badge(true, "Radius OK"))
               : U.msg("fail", "R = " + R + " ft is less than the minimum radius of " + tr.R + " ft for " + V + " mph with " + (kind === "LS" ? "Method 2 (e = 6%)" : "emax = " + kind + "%") + ". " + U.badge(false, "Radius not met"));
     if (de.shaded) out += U.msg("warn", "R is below the smallest unshaded radius for " + V + " mph, so the design e falls in the dark-shaded area of Figure " + t.figure + ". For rural and high-speed facilities, use only where unusual design circumstances dictate.");
     if (ok && R < 1.1 * tr.R) out += U.msg("info", "R is within 10% of the minimum. Section 305-3.03 says use of the minimum radius should be avoided where practical.");
     if (kind === "4") out += U.msg("info", "Use of emax = 4% should be limited to urban conditions (Figure 305-4B).");
     if (kind === "LS" && V >= 50) out += U.msg("warn", "Low-speed urban criteria apply to V ≤ 45 mph.");
+
+    // ---- calculation steps: minimum radius
+    var Vin = E.inp(V, "V"), Rin = E.inp(R, "R");
+    W.section("Minimum radius");
+    W.lookup({ title: "emax and fmax", ref: "Figure " + t.figure,
+      html: E.row("V", "=", Vin, E.unit("mph"), ",", E.t(kind === "LS" ? "low-speed urban (Method 2)" : "open roadway")),
+      result: E.row("e_max", "=", E.val(emax), E.unit("%"), ",", "f_max", "=", E.val(f)) });
+    W.lookup({ title: "Tabulated minimum radius (last row of the table)", ref: "Figure " + t.figure, gov: true,
+      html: E.row("V", "=", Vin, E.unit("mph"), ",", "e", "=", E.val(emax), E.unit("%")),
+      result: E.row("R_min", "=", E.out(tr.R, 0, "ft")) });
+    W.eq({ title: "Minimum radius by equation (check)", ref: "Eq. 305-3.1",
+      lhs: "R_min", sym: E.frac("V^2", E.row(15, E.p(E.row("e", "+", "f")))),
+      sub: E.frac(E.pow(Vin, 2), E.row(15, E.p(E.row(E.val(emax / 100, 2), "+", E.val(f))))),
+      result: E.out(Req, 0, "ft"), note: "e is entered as a decimal (" + emax + "% = " + (emax / 100).toFixed(2) + "). The tabulated value governs." });
+    if (isFinite(R)) W.check({ title: "Proposed radius", ref: "Figure " + t.figure, lhs: E.row("R", "=", Rin, E.unit("ft")), op: ok ? "≥" : "<", rhs: E.row("R_min", "=", E.val(tr.R, 0), E.unit("ft")), ok: ok, yes: "Radius OK", no: "Radius not met" });
+    else W.text("Enter a radius R to check it against the minimum.");
+    if (!de.error) {
+      W.lookup({ title: "Design superelevation for R (next tabulated row)", ref: "Figure " + t.figure,
+        html: E.row("V", "=", Vin, E.unit("mph"), ",", "R", "=", Rin, E.unit("ft")),
+        result: de.row === "NC" ? E.row(E.t("R ≥"), E.val(de.RNC), E.unit("ft"), E.t("so NC:"), "e", "=", E.out(de.eInterp, 2, "%")) : E.row("e", "=", E.val(de.eDesign, 1), E.unit("%"), E.t(de.row === "RC" ? "(RC)" : "")) });
+      if (de.bracket) {
+        var b = de.bracket;
+        W.eq({ title: "Interpolated rate", ref: "Figure " + t.figure + "; NC = −2.0, RC = +2.0", lhs: "e_interp",
+          sym: E.row("e_1", "+", E.p(E.row("e_2", "−", "e_1")), "×", E.frac(E.row("R_1", "−", "R"), E.row("R_1", "−", "R_2"))),
+          sub: E.row(E.val(b.e1, 1), "+", E.p(E.row(E.val(b.e2, 1), "−", E.val(b.e1, 1))), "×", E.frac(E.row(E.val(b.R1), "−", Rin), E.row(E.val(b.R1), "−", E.val(b.R2)))),
+          result: E.out(de.eInterp, 2, "%"),
+          note: "Rows: R<sub>1</sub> = " + b.R1 + " ft (" + b.row1 + "), R<sub>2</sub> = " + b.R2 + " ft (" + b.row2 + "). See the Superelevation page for the transition." });
+      }
+    }
 
     // curve elements
     if (R > 0 && d > 0 && d < 180) {
@@ -128,11 +160,55 @@
       if (fac === "ls") out += U.msg(lok ? "pass" : "info", lmsg + (lok ? "15V provided." : "Low speed: 15V where practical; shorter curves are expected at roundabouts and Method 2 urban facilities."));
       else out += U.msg(lok ? (desL && ce.L < desL ? "warn" : "pass") : "fail", lmsg + (lok ? (desL && ce.L < desL ? "Meets minimum; below the 30V desirable length." : U.badge(true, "Length OK")) : U.badge(false, "Below 15V minimum")));
       draw(R, d, ce);
+      curveSteps(W, E, ce, R, d, V, fac, minL, desL);
     } else {
       out += U.msg("warn", "Enter a deflection angle between 0 and 180 degrees to compute curve elements.");
       draw(R, d, null);
+      W.section("Curve elements");
+      W.text("Enter a radius and a deflection angle between 0 and 180 degrees to compute curve elements.");
     }
     U.$("results").innerHTML = out;
+    W.end();
+  }
+
+  // ---- calculation steps: curve elements (Figure 305-6B) and curve length (305-3.02)
+  function curveSteps(W, E, ce, R, d, V, fac, minL, desL) {
+    var Rin = E.inp(R, "R"), Din = E.inp(d, "delta"), h = d / 2, hRad = C.rad(h);
+    var DEG = '<span class="mc">°</span>';
+    var half = E.row(E.val(h), DEG);
+    W.section("Curve elements (Figure 305-6B)");
+    W.eq({ title: "Half the deflection angle, converted to radians", ref: "Figure 305-6B",
+      lhs: "Δ/2", sub: E.row(E.frac(Din, 2), "=", E.val(h), DEG, "=", E.val(h), "×", E.frac("π", 180)),
+      result: E.out(hRad, 6, "rad"), note: "The trigonometric functions below take Δ/2 = " + Math.round(h * 10000) / 10000 + "° (" + hRad.toFixed(6) + " rad)." });
+    W.eq({ title: "Tangent length", ref: "Figure 305-6B", lhs: "T", sym: E.row("R", E.fn("tan", "Δ/2")),
+      sub: E.row(Rin, "×", E.fn("tan", half)), result: E.out(ce.T, 2, "ft") });
+    W.eq({ title: "Curve length", ref: "Figure 305-6B", lhs: "L", sym: E.frac(E.row("π", "R", "Δ"), 180),
+      sub: E.frac(E.row("π", "×", Rin, "×", Din), 180), result: E.out(ce.L, 2, "ft") });
+    W.eq({ title: "External distance", ref: "Figure 305-6B", lhs: "E", sym: E.row(E.frac("R", E.fn("cos", "Δ/2")), "−", "R"),
+      sub: E.row(E.frac(Rin, E.fn("cos", half)), "−", Rin), result: E.out(ce.E, 2, "ft") });
+    W.eq({ title: "Middle ordinate", ref: "Figure 305-6B", lhs: "M", sym: E.row("R", E.p(E.row(1, "−", E.fn("cos", "Δ/2")))),
+      sub: E.row(Rin, "×", E.p(E.row(1, "−", E.fn("cos", half)))), result: E.out(ce.M, 2, "ft") });
+    W.eq({ title: "Long chord", ref: "Figure 305-6B", lhs: "LC", sym: E.row(2, "R", E.fn("sin", "Δ/2")),
+      sub: E.row(2, "×", Rin, "×", E.fn("sin", half)), result: E.out(ce.LC, 2, "ft") });
+    W.eq({ title: "Degree of curve (arc definition)", ref: "Figure 305-6B", lhs: "D", sym: E.frac(5729.58, "R"),
+      sub: E.frac(5729.58, Rin), result: E.row(E.out(ce.D, 4), DEG), note: "5729.58 = 100 × 180/π (degrees per 100 ft of arc)." });
+    if (isFinite(ce.PC)) {
+      var piIn = E.inp(U.str("pi"), "pi");
+      W.section("Stations");
+      W.eq({ title: "PC station", ref: "Figure 305-6B", lhs: "PC", sym: E.row("PI", "−", "T"), sub: E.row(piIn, "−", E.val(ce.T, 2)), result: E.out(C.formatStation(ce.PC)) });
+      W.eq({ title: "PT station", ref: "Figure 305-6B", lhs: "PT", sym: E.row("PC", "+", "L"), sub: E.row(E.val(C.formatStation(ce.PC)), "+", E.val(ce.L, 2)), result: E.out(C.formatStation(ce.PT)), note: "PT is measured along the curve from the PC, not PI + T." });
+    }
+    W.section("Length of curve (305-3.02)");
+    W.eq({ title: "Minimum curve length", ref: "305-3.02", lhs: "L_min", sym: E.row(15, "V"), sub: E.row(15, "×", E.inp(V, "V")), result: E.out(minL, 0, "ft") });
+    var lok = ce.L >= minL;
+    W.check({ title: "Curve length vs 15V", ref: "305-3.02", lhs: E.row("L", "=", E.val(ce.L, 2), E.unit("ft")), op: lok ? "≥" : "<", rhs: E.row(15, "V", "=", E.val(minL, 0), E.unit("ft")),
+      ok: lok, yes: "Length OK", no: fac === "ls" ? "Below 15V" : "Below 15V minimum",
+      note: fac === "ls" ? "Low-speed facility: 15V where practical; shorter curves are expected at roundabouts and Method 2 urban facilities." : "" });
+    if (desL) {
+      W.eq({ title: "Desirable curve length (high-speed limited access)", ref: "305-3.02", lhs: "L_des", sym: E.row(30, "V"), sub: E.row(30, "×", E.inp(V, "V")), result: E.out(desL, 0, "ft") });
+      W.check({ title: "Curve length vs 30V desirable", ref: "305-3.02", lhs: E.row("L", "=", E.val(ce.L, 2), E.unit("ft")), op: ce.L >= desL ? "≥" : "<", rhs: E.row(30, "V", "=", E.val(desL, 0), E.unit("ft")),
+        ok: ce.L >= desL, yes: "Desirable met", no: "Below desirable" });
+    }
   }
 
   function draw(R, d, ce) {

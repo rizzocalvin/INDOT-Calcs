@@ -70,6 +70,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-alignment.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -83,9 +84,14 @@
     if (st === "ssd") { S = C.ssd(V).design; sLabel = "SSD, Figure 42-1A"; }
     else if (st === "custom") { S = U.num("scust"); sLabel = "Your input"; }
     else { S = C.dsd(V, st); sLabel = "DSD maneuver " + st + ", Figure 42-2A"; }
-    if (!S) { U.$("results").innerHTML = U.msg("fail", "Decision sight distance is not tabulated below 30 mph (Figure 42-2A)."); U.svg("dia", 10, 10); return; }
+    var W = IDMSteps.start(), E = IDMSteps.E;
+    if (!(S > 0)) {
+      // custom S blank or not positive, or DSD not tabulated at this speed
+      var noS = st === "custom" ? "Enter a custom sight distance S greater than 0." : "Decision sight distance is not tabulated below 30 mph (Figure 42-2A).";
+      U.$("results").innerHTML = U.msg("fail", noS); U.svg("dia", 10, 10); W.clear(noS); return;
+    }
     var R = Rcl - off;
-    if (!(R > 0)) { U.$("results").innerHTML = U.msg("fail", "Enter a positive radius."); return; }
+    if (!(R > 0)) { U.$("results").innerHTML = U.msg("fail", "Enter a positive radius."); U.svg("dia", 10, 10); W.clear("Enter a positive radius."); return; }
     var angle = 28.65 * S / R;
     var hso = C.hso(R, S);
     var LgtS = L > S;
@@ -110,6 +116,46 @@
     }
     U.$("results").innerHTML = out;
     draw(R, S, hso, L, obs, off);
+
+    // ---- calculation steps
+    var Vin = E.inp(V, "V");
+    W.section("Sight distance");
+    if (st === "ssd") W.lookup({ title: "Stopping sight distance", ref: "Figure 42-1A", html: E.row("V", "=", Vin, E.unit("mph")), result: E.row("S", "=", E.out(S, 0, "ft")) });
+    else if (st === "custom") W.lookup({ title: "Sight distance (your value)", ref: "305-5.02", html: E.t("Custom S"), result: E.row("S", "=", E.inp(S, "scust"), E.unit("ft")) });
+    else W.lookup({ title: "Decision sight distance, maneuver " + st, ref: "Figure 42-2A", html: E.row("V", "=", Vin, E.unit("mph"), ",", E.t("maneuver"), E.inp(st, "stype")), result: E.row("S", "=", E.out(S, 0, "ft")) });
+
+    W.section("Horizontal sight-line offset (Equation 305-5.1)");
+    W.eq({ title: "Radius to the center of the inside lane", ref: "305-5.03",
+      lhs: "R", sym: E.row("R_cl", "−", E.t("offset")), sub: E.row(E.inp(Rcl, "Rcl"), "−", E.inp(off, "off")), result: E.out(R, 1, "ft"),
+      note: U.str("off").trim() === "" ? "A blank offset is taken as 0 (R measured at the centerline)." : "" });
+    W.eq({ title: "Angle term (half the central angle subtended by S)", ref: "Eq. 305-5.1",
+      lhs: "θ", sym: E.frac(E.row(28.65, "·", "S"), "R"), sub: E.frac(E.row(28.65, "×", E.val(S, 0)), E.val(R, 1)),
+      result: E.row(E.out(angle, 3), '<span class="mc">°</span>'),
+      then: ["in radians, θ × π/180", E.out(C.rad(angle), 6, "rad")],
+      note: "28.65 = 90/π, so θ is in degrees." + (angle >= 90 ? " θ ≥ 90°: S exceeds the half-circumference and the equation is not meaningful." : "") });
+    W.eq({ title: "Required HSO", ref: "Eq. 305-5.1", gov: true,
+      lhs: "HSO", sym: E.row("R", E.p(E.row(1, "−", E.fn("cos", "θ")))),
+      sub: E.row(E.val(R, 1), "×", E.p(E.row(1, "−", E.fn("cos", E.row(E.val(angle, 3), '<span class="mc">°</span>'))))),
+      result: E.out(hso, 2, "ft") });
+
+    if (isFinite(L)) {
+      W.check({ title: "Where the equation applies", ref: "305-5.03", lhs: E.row("L", "=", E.inp(L, "L"), E.unit("ft")), op: LgtS ? ">" : "≤", rhs: E.row("S", "=", E.val(S, 0), E.unit("ft")),
+        ok: LgtS, yes: "Equation applies", no: "Check graphically",
+        note: LgtS ? "Applies from PC to PT; clearance runs straight to the outside edge of shoulder S/2 = " + U.fmt(S / 2, 0) + " ft before the PC and beyond the PT." : "The equation overstates the clearance needed when L ≤ S." });
+    }
+    if (isFinite(obs)) {
+      W.section("Obstruction check");
+      W.check({ title: "Obstruction offset", ref: "Eq. 305-5.1", lhs: E.row(E.t("offset"), E.inp(obs, "obs"), E.unit("ft")), op: obs >= hso ? "≥" : "<", rhs: E.row("HSO", "=", E.val(hso, 2), E.unit("ft")),
+        ok: obs >= hso, yes: "Sight distance met", no: "Not met" });
+      var sAvail = C.hsoSight(R, obs);
+      if (isFinite(sAvail)) {
+        W.eq({ title: "Sight distance available (Eq. 305-5.1 solved for S, L > S)", ref: "Eq. 305-5.1",
+          lhs: "S_avail", sym: E.row(E.frac("R", 28.65), "×", E.fn("cos⁻¹", E.row(1, "−", E.frac(E.t("offset"), "R")))),
+          sub: E.row(E.frac(E.val(R, 1), 28.65), "×", E.fn("cos⁻¹", E.row(1, "−", E.frac(E.inp(obs, "obs"), E.val(R, 1))))),
+          result: E.out(sAvail, 0, "ft"), note: "cos<sup>−1</sup> is taken in degrees." });
+      } else W.text("The obstruction offset is at least R, so the sight distance cannot be found from Eq. 305-5.1.");
+    }
+    W.end();
   }
 
   function draw(R, S, hso, L, obs, off) {

@@ -118,7 +118,7 @@
     if (j < 0) return { error: "Design speed " + V + " mph is not tabulated in Figure " + t.figure + "." };
     var rows = t.rows, out = { figure: t.figure, fmax: t.fmax[j] };
     if (R >= rows[0][j + 1]) {
-      out.row = "NC"; out.eDesign = -2.0; out.eInterp = -2.0; out.label = "NC (normal crown)";
+      out.row = "NC"; out.eDesign = -2.0; out.eInterp = -2.0; out.label = "NC (normal crown)"; out.RNC = rows[0][j + 1];
       return finish(out);
     }
     for (var i = 1; i < rows.length; i++) {
@@ -129,6 +129,7 @@
         out.row = rows[i][0];
         out.eDesign = eRow;
         out.eInterp = ePrev + (eRow - ePrev) * (RPrev - R) / (RPrev - Ri);
+        out.bracket = { R1: RPrev, e1: ePrev, row1: rows[i - 1][0], R2: Ri, e2: eRow, row2: rows[i][0] };
         out.label = rows[i][0] === "RC" ? "RC (remove adverse crown, +2.0%)" : (rows[i][0] === "NC" ? "NC" : eRow.toFixed(1) + "%");
         return finish(out);
       }
@@ -293,7 +294,7 @@
     var g = opts.gradeUp || 0;
     var addGrade = g > 3 ? t.gradePerPct * g : 0;
     var tg = base + addLanes + addGrade;
-    var calc = 1.47 * V * tg;
+    var calc = Math.round(1.47 * V * tg * 1e6) / 1e6; // trim floating-point noise (e.g. 478.4999...)
     var adjusted = addLanes + addGrade > 0;
     return { base: base, addLanes: addLanes, addGrade: addGrade, tg: tg, calc: calc, table: tableIsd, design: adjusted ? calc : tableIsd, adjusted: adjusted, figure: t.figure };
   };
@@ -306,7 +307,7 @@
     var gr = opts.gradeUp || 0;
     var addGrade = gr > 3 ? g.gradePerPct * gr : 0;
     var tg = base + addLanes + addGrade;
-    var calc = 1.47 * V * tg;
+    var calc = Math.round(1.47 * V * tg * 1e6) / 1e6; // trim floating-point noise (e.g. 478.4999...)
     var row = C.rowBySpeed(IDM.int.stopRightCross.table, V);
     var tableIsd = opts.vehicle === "P" && row ? row[2] : null;
     var adjusted = addLanes + addGrade > 0 || tableIsd === null;
@@ -318,7 +319,7 @@
     var per = opts.vehicle === "P" ? 0.5 : 0.7;
     var addLanes = opts.turn === "left" ? per * Math.max(0, opts.extraLanes || 0) : 0;
     var tg = base + addLanes;
-    var calc = 1.47 * V * tg;
+    var calc = Math.round(1.47 * V * tg * 1e6) / 1e6; // trim floating-point noise (e.g. 478.4999...)
     var row = C.rowBySpeed(IDM.int.yieldPC.table, V);
     var tableIsd = opts.vehicle === "P" && row ? row[1] : null;
     var adjusted = addLanes > 0 || tableIsd === null;
@@ -330,7 +331,7 @@
     var per = opts.vehicle === "P" ? g.perLaneP : g.perLaneTruck;
     var addLanes = per * Math.max(0, opts.extraLanes || 0);
     var tg = base + addLanes;
-    var calc = 1.47 * V * tg;
+    var calc = Math.round(1.47 * V * tg * 1e6) / 1e6; // trim floating-point noise (e.g. 478.4999...)
     var row = C.rowBySpeed(IDM.int.majorLeft.table, V);
     var tableIsd = opts.vehicle === "P" && row ? row[3] : null;
     var adjusted = addLanes > 0 || tableIsd === null;
@@ -363,7 +364,8 @@
       var last = i === tbl.length - 1;
       if (g >= tbl[i][0] && (g < tbl[i][1] || (last && g <= tbl[i][1]))) { f = tbl[i][2]; break; }
     }
-    var outOfRange = g > 6;
+    var outOfRange = g > tbl[tbl.length - 1][1];
+    if (outOfRange) f = tbl[tbl.length - 1][2]; // beyond Figure 46-4J: use the steepest (5-6%) factor
     return { base: r[1], factor: f, length: r[1] * f, outOfRange: outOfRange };
   };
   C.storageSignal = function (volPerHr, cycleSec) {

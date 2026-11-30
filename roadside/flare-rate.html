@@ -50,6 +50,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-roadside.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -76,18 +77,64 @@
     ];
     out += U.kv(rows);
     if (V > 65) out += U.msg("warn", "Figure 49-4F tabulates 30 to 65 mph; 65 mph rates are used for " + V + " mph.");
+
+    // ---- calculation steps
+    var W = IDMSteps.start(), E = IDMSteps.E;
+    var Vh =E.row("V", "=", E.inp(V, "V"), E.unit("mph"), V > 65 ? E.t("(65 mph row used)") : "");
+    var rate = function (a, out) { return E.row(out ? E.out(a, 0) : E.val(a), E.t(":1")); };
+    W.section("Shy line and flare rates");
+    var tl = IDM.road.lon, br = null;
+    for (var q = 0; q < tl.table.length - 1; q++) if (V > tl.table[q][0] && V < tl.table[q + 1][0]) br = { a: tl.table[q], b: tl.table[q + 1] };
+    if (br) W.eq({ title: "Shy-line offset (interpolated between speed rows)", ref: "Figure 49-4E", lhs: "L_s",
+      sym: E.row("L_s1", "+", E.p(E.row("L_s2", "−", "L_s1")), "×", E.frac(E.row("V", "−", "V_1"), E.row("V_2", "−", "V_1"))),
+      sub: E.row(E.val(br.a[5]), "+", E.p(E.row(E.val(br.b[5]), "−", E.val(br.a[5]))), "×", E.frac(E.row(E.inp(V, "V"), "−", E.val(br.a[0])), E.row(E.val(br.b[0]), "−", E.val(br.a[0])))),
+      result: E.out(Ls, 2, "ft"), note: "Rows V<sub>1</sub> = " + br.a[0] + " mph and V<sub>2</sub> = " + br.b[0] + " mph." });
+    else W.lookup({ title: "Shy-line offset", ref: "Figure 49-4E", html: E.row("V", "=", E.inp(V, "V"), E.unit("mph")), result: E.row("L_s", "=", E.out(Ls, 2, "ft")) });
+    W.lookup({ title: "Maximum flare rate inside the shy line (all barriers)", ref: "Figure 49-4F", html: Vh, result: E.row("a_in", "=", rate(fr.inside, true)) });
+    W.lookup({ title: "Maximum flare rate outside the shy line", ref: "Figure 49-4F", html: E.row(Vh, ",", E.inp(bt === "cb" ? "concrete barrier" : "guardrail", "bt")), result: E.row("a_out", "=", rate(outRate, true)) });
+
+    if (!isFinite(o1) || !isFinite(o2)) W.text("Enter both offsets to calculate the flare length.");
+    else {
+      W.section("Minimum flare length");
+      var loH = E.inp(lo, o1 <= o2 ? "o1" : "o2"), hiH = E.inp(hi, o1 <= o2 ? "o2" : "o1"), LsH = E.val(Ls, 2);
+      var swapNote = o1 > o2 ? "Offsets taken from the smaller (" + lo + " ft) to the larger (" + hi + " ft)." : "";
+      if (inPart > 0 && outPart > 0) {
+        W.eq({ title: "Lateral change inside the shy line", lhs: "ΔO_in", sym: E.row("L_s", "−", "o_1"), sub: E.row(LsH, "−", loH), result: E.out(inPart, 2, "ft"), note: swapNote });
+        W.eq({ title: "Lateral change outside the shy line", lhs: "ΔO_out", sym: E.row("o_2", "−", "L_s"), sub: E.row(hiH, "−", LsH), result: E.out(outPart, 2, "ft") });
+        W.eq({ title: "Flare length inside the shy line", ref: "Figure 49-4F", lhs: "L_in", sym: E.row("ΔO_in", "×", "a_in"), sub: E.row(E.val(inPart, 2), "×", E.val(fr.inside)), result: E.out(inPart * fr.inside, 1, "ft") });
+        W.eq({ title: "Flare length outside the shy line", ref: "Figure 49-4F", lhs: "L_out", sym: E.row("ΔO_out", "×", "a_out"), sub: E.row(E.val(outPart, 2), "×", E.val(outRate)), result: E.out(outPart * outRate, 1, "ft") });
+        W.eq({ title: "Minimum flare length", gov: true, lhs: "L", sym: E.row("L_in", "+", "L_out"), sub: E.row(E.val(inPart * fr.inside, 1), "+", E.val(outPart * outRate, 1)), result: E.out(Lmin, 1, "ft") });
+      } else {
+        var allIn = inPart > 0 || (hi <= Ls);
+        W.check({ title: allIn ? "Flare lies inside the shy line" : "Flare lies outside the shy line", lhs: E.row("o", "=", loH, E.t("to"), hiH, E.unit("ft")), op: allIn ? "≤" : "≥", rhs: E.row("L_s", "=", LsH), ok: null,
+          note: allIn ? "The whole lateral change uses the inside-shy-line rate." : "The whole lateral change uses the outside-shy-line rate." });
+        W.eq({ title: "Minimum flare length", ref: "Figure 49-4F", gov: true, lhs: "L", sym: E.row(E.p(E.row("o_2", "−", "o_1")), "×", allIn ? "a_in" : "a_out"),
+          sub: E.row(E.p(E.row(hiH, "−", loH)), "×", E.val(allIn ? fr.inside : outRate)), result: E.out(Lmin, 1, "ft"), note: swapNote });
+      }
+    }
+
     if (isFinite(Lp)) {
       var ok = Lp >= Lmin - 1e-9;
       var avg = (hi - lo) > 0 ? Lp / (hi - lo) : Infinity;
       out += U.msg(ok ? "pass" : "fail", "Proposed " + U.fmt(Lp, 1) + " ft flare (average " + (isFinite(avg) ? U.fmt(avg, 1) + ":1" : "parallel") + ") " + (ok ? "is no sharper than" : "is sharper than") + " the Figure 49-4F limits. " + U.badge(ok));
+      if (isFinite(o1) && isFinite(o2)) {
+        W.section("Proposed flare");
+        if (isFinite(avg)) W.eq({ title: "Average flare rate of the proposed length", lhs: "a_avg", sym: E.frac("L_p", E.row("o_2", "−", "o_1")),
+          sub: E.frac(E.inp(Lp, "Lp"), E.row(E.inp(hi, o1 <= o2 ? "o2" : "o1"), "−", E.inp(lo, o1 <= o2 ? "o1" : "o2"))), result: E.row(E.out(avg, 1), E.t(":1")) });
+        else W.text("The offsets are equal, so the proposed barrier is parallel.");
+        W.check({ title: "Proposed length", ref: "Figure 49-4F", lhs: E.row("L_p", "=", E.inp(Lp, "Lp")), op: ok ? "≥" : "<", rhs: E.row("L", "=", E.val(Lmin, 1), E.unit("ft")),
+          ok: ok, yes: "OK", no: "Sharper than allowed" });
+      }
     }
     U.$("results").innerHTML = out;
+    W.end();
     draw(lo, hi, Ls, Lmin, inPart, fr.inside, outRate);
   }
 
   function draw(lo, hi, Ls, L, inPart, rIn, rOut) {
     var W = 900, H = 240, svg = U.svg("dia", W, H);
     U.defs(svg);
+    if (!isFinite(lo) || !isFinite(hi)) return; // offsets not entered yet
     var x0 = 80, x1 = W - 80, sx = (x1 - x0 - 120) / Math.max(L, 1), sy = (H - 100) / Math.max(hi + 2, 1);
     var Y = function (o) { return 50 + o * sy; };
     U.el(svg, "rect", { x: 0, y: 20, width: W, height: 30, fill: "var(--road)" });

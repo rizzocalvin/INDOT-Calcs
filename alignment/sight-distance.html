@@ -66,6 +66,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-alignment.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -102,7 +103,56 @@
       if (!ok1) html += U.msg("info", "SSD is a Level One design-exception criterion (Section 40-8.02).");
     }
     U.$("results").innerHTML = html;
+    steps(V, t, a, m, avail, row, eq, dsd, psd);
     draw(V, eq, row.design, dsd, avail);
+  }
+
+  // ---- calculation steps
+  function steps(V, t, a, m, avail, row, eq, dsd, psd) {
+    var W = IDMSteps.start(), E = IDMSteps.E;
+    var Vin = E.inp(V, "V");
+    W.section("Stopping sight distance (Equation 42-1.1)");
+    if (isFinite(t) && isFinite(a) && a > 0) {
+      W.eq({ title: "Brake reaction distance", ref: "Eq. 42-1.1",
+        lhs: E.t("Reaction"), sym: E.row(1.47, "·", "V", "·", "t"),
+        sub: E.row(1.47, "×", Vin, "×", E.inp(t, "t")), result: E.out(eq.reaction, 1, "ft"),
+        note: "The IDM prints .147Vt; Figure 42-1A uses 1.47Vt (1.47 converts mph to ft/s)." });
+      W.eq({ title: "Braking distance", ref: "Eq. 42-1.1",
+        lhs: E.t("Braking"), sym: E.frac(E.row(1.075, "·", "V^2"), "a"),
+        sub: E.frac(E.row(1.075, "×", E.pow(Vin, 2)), E.inp(a, "a")), result: E.out(eq.braking, 1, "ft") });
+      W.eq({ title: "Calculated SSD", ref: "Eq. 42-1.1",
+        lhs: "SSD", sym: E.row(1.47, "V", "t", "+", E.frac(E.row(1.075, "V^2"), "a")),
+        sub: E.row(E.val(eq.reaction, 1), "+", E.val(eq.braking, 1)), result: E.out(eq.total, 1, "ft") });
+      var same = Math.abs(eq.total - row.calc) < 0.15;
+      W.check({ title: "Compare with the calculated SSD in Figure 42-1A", ref: "Figure 42-1A",
+        lhs: E.row(E.val(eq.total, 1), E.unit("ft")), op: same ? "≈" : "≠", rhs: E.row(E.val(row.calc, 1), E.unit("ft")), ok: null,
+        note: same ? "Agrees with the tabulated calculation (difference is rounding only)." : "Your t or a differs from the IDM values (2.5 s, 11.2 ft/s²), so this value is for comparison only; the design SSD below is still the Figure 42-1A value." });
+    } else {
+      W.text("Enter the brake reaction time t and a deceleration rate a greater than 0 to evaluate Equation 42-1.1.");
+    }
+    W.lookup({ title: "Design SSD (calculated value rounded up)", ref: "Figure 42-1A", gov: true,
+      html: E.row("V", "=", Vin, E.unit("mph")), result: E.row("SSD", "=", E.out(row.design, 0, "ft")) });
+
+    W.section("Decision sight distance");
+    W.lookup({ title: "DSD for the avoidance maneuver", ref: "Figure 42-2A",
+      html: E.row("V", "=", Vin, E.unit("mph"), ",", E.t("maneuver"), E.inp(m, "m")),
+      result: dsd ? E.row("DSD", "=", E.out(dsd, 0, "ft")) : E.t("not tabulated below 30 mph"),
+      note: IDM.sight.dsd.maneuvers[m] + "." });
+
+    W.section("Passing sight distance");
+    W.lookup({ title: "PSD for a 2-lane, 2-way highway", ref: "Figure 42-3B",
+      html: E.row("V", "=", Vin, E.unit("mph")),
+      result: psd ? E.row("PSD", "=", E.out(psd.design, 0, "ft")) : E.t("not tabulated (Figure 42-3B starts at 20 mph)"),
+      note: psd ? "Passed vehicle " + psd.passed + " mph, passing vehicle " + psd.passing + " mph; calculated " + psd.calc + " ft, rounded to " + psd.design + " ft." : "" });
+
+    if (isFinite(avail)) {
+      W.section("Available sight distance check");
+      W.check({ title: "Stopping sight distance", ref: "Figure 42-1A", lhs: E.row(E.t("available"), E.inp(avail, "avail")), op: avail >= row.design ? "≥" : "<", rhs: E.row("SSD", "=", E.val(row.design, 0)),
+        ok: avail >= row.design, yes: "SSD met", no: "SSD not met" });
+      if (dsd) W.check({ title: "Decision sight distance (maneuver " + m + ")", ref: "Figure 42-2A", lhs: E.row(E.t("available"), E.inp(avail, "avail")), op: avail >= dsd ? "≥" : "<", rhs: E.row("DSD", "=", E.val(dsd, 0)),
+        ok: avail >= dsd, yes: "Provided", no: "Not provided" });
+    }
+    W.end();
   }
 
   function draw(V, eq, ssd, dsd, avail) {
@@ -124,12 +174,14 @@
     var sl = U.line(svg, ex, ey, ox, oy, "var(--sight)", 1.5, "5 4");
     U.text(svg, ex - 4, ey - 6, "eye 3.5 ft", { size: 11, anchor: "end" });
     U.text(svg, ox + 8, oy + 4, "object 2 ft", { size: 11 });
-    // components
-    var rx = x0 + eq.reaction * sc;
-    U.el(svg, "rect", { x: x0, y: 70, width: eq.reaction * sc, height: 16, fill: "var(--accent-soft)", stroke: "var(--accent)" });
-    U.el(svg, "rect", { x: rx, y: 70, width: eq.braking * sc, height: 16, fill: "var(--warn-soft)", stroke: "var(--warn)" });
-    U.text(svg, x0 + eq.reaction * sc / 2, 64, "reaction " + U.fmt(eq.reaction, 0) + " ft", { anchor: "middle", size: 11 });
-    U.text(svg, rx + eq.braking * sc / 2, 64, "braking " + U.fmt(eq.braking, 0) + " ft", { anchor: "middle", size: 11 });
+    // components (skipped when t or a is blank or invalid)
+    if (isFinite(eq.reaction) && isFinite(eq.braking) && eq.reaction >= 0 && eq.braking >= 0) {
+      var rx = x0 + eq.reaction * sc;
+      U.el(svg, "rect", { x: x0, y: 70, width: eq.reaction * sc, height: 16, fill: "var(--accent-soft)", stroke: "var(--accent)" });
+      U.el(svg, "rect", { x: rx, y: 70, width: eq.braking * sc, height: 16, fill: "var(--warn-soft)", stroke: "var(--warn)" });
+      U.text(svg, x0 + eq.reaction * sc / 2, 64, "reaction " + U.fmt(eq.reaction, 0) + " ft", { anchor: "middle", size: 11 });
+      U.text(svg, rx + eq.braking * sc / 2, 64, "braking " + U.fmt(eq.braking, 0) + " ft", { anchor: "middle", size: 11 });
+    }
     U.dim(svg, x0, 30, x0 + ssd * sc, 30, "Design SSD = " + ssd + " ft (V = " + V + " mph)", { size: 13 });
     if (dsd) {
       U.line(svg, x0 + dsd * sc, gy + 20, x0 + dsd * sc, gy + 40, "var(--warn)", 2);

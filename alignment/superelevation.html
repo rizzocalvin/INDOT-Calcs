@@ -100,6 +100,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-alignment.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -116,8 +117,13 @@
     var dist = Number(U.str("dist")), pc = C.parseStation(U.str("pc")), shw = U.num("shw");
     var t = C.superTable(kind), out = "";
     var de = C.designE(kind, V, R);
-    if (de.error && !de.belowMin) { U.$("results").innerHTML = U.msg("fail", de.error); draw(null); return; }
-    if (de.belowMin) { U.$("results").innerHTML = U.msg("fail", de.error + " Increase the radius or select a higher emax."); draw(null); return; }
+    var W = IDMSteps.start(), E = IDMSteps.E;
+    if (de.error && !de.belowMin) { U.$("results").innerHTML = U.msg("fail", de.error); draw(null); W.clear(de.error); return; }
+    if (de.belowMin) {
+      U.$("results").innerHTML = U.msg("fail", de.error + " Increase the radius or select a higher emax."); draw(null);
+      W.check({ title: "Minimum radius", ref: "Figure " + t.figure, lhs: E.row("R", "=", E.inp(R, "R"), E.unit("ft")), op: "<", rhs: E.row("R_min", "=", E.val(de.Rmin), E.unit("ft")), ok: false, no: "Below minimum" }).end();
+      return;
+    }
 
     var e;
     if (choice === "user") e = U.num("euser");
@@ -144,9 +150,29 @@
     if (kind === "LS" && (de.row === -1.5)) out += U.msg("info", "Figure 305-4E note 4: NC (−2.0) is preferred when e = −1.5%.");
     if (kind === "LS" && (de.row === 0 || de.row === 1.5)) out += U.msg("info", "Figure 305-4E note 3: RC (+2.0) is preferred when e = 0% or +1.5%.");
 
+    // ---- calculation steps: design rate
+    W.section("Design superelevation rate");
+    W.lookup({ title: "Tabulated rate (next row at or below your radius)", ref: "Figure " + t.figure,
+      html: E.row("V", "=", E.inp(V, "V"), E.unit("mph"), ",", "R", "=", E.inp(R, "R"), E.unit("ft")),
+      result: de.row === "NC" ? E.row(E.t("R ≥"), E.val(de.RNC), E.unit("ft"), E.t("so NC (normal crown, −2.0%)")) : E.row("e", "=", E.val(de.eDesign, 1), E.unit("%"), E.t(de.row === "RC" ? "(RC)" : "")) });
+    if (de.bracket) {
+      var b = de.bracket;
+      W.eq({ title: "Interpolated rate (straight line between the two rows)", ref: "Figure " + t.figure + "; NC = −2.0, RC = +2.0",
+        lhs: "e_interp",
+        sym: E.row("e_1", "+", E.p(E.row("e_2", "−", "e_1")), "×", E.frac(E.row("R_1", "−", "R"), E.row("R_1", "−", "R_2"))),
+        sub: E.row(E.val(b.e1, 1), "+", E.p(E.row(E.val(b.e2, 1), "−", E.val(b.e1, 1))), "×", E.frac(E.row(E.val(b.R1), "−", E.inp(R, "R")), E.row(E.val(b.R1), "−", E.val(b.R2)))),
+        result: E.out(de.eInterp, 2, "%"),
+        note: "Rows: R<sub>1</sub> = " + b.R1 + " ft (" + b.row1 + "), R<sub>2</sub> = " + b.R2 + " ft (" + b.row2 + ")." });
+    }
+    var eTxt = e <= -2 ? "NC (−2.0%)" : e.toFixed(1) + "%";
+    W.lookup({ title: "Design rate used", gov: true, ref: { table: "Next tabulated rate", interp: "Interpolated, rounded up to 0.1%", user: "Your input" }[choice],
+      html: choice === "user" ? E.row("e", "=", E.inp(U.num("euser"), "euser"), E.unit("%")) : E.t({ table: "Rate to use: next tabulated rate", interp: "Rate to use: interpolated rate rounded up to 0.1%" }[choice] || ""),
+      result: E.row("e", "=", E.out(eTxt)), note: smallNote || "" });
     if (e <= -2 + 1e-9) {
       out += U.msg("pass", "Normal crown can be maintained through the curve; no superelevation transition is needed.");
-      U.$("results").innerHTML = out; draw(null); return;
+      U.$("results").innerHTML = out; draw(null);
+      W.text("Normal crown is kept through the curve, so no transition is calculated.").end();
+      return;
     }
     var G = C.relGradient(V), bw = C.bw(n1, state);
     var ro = C.runoff(w, n1, e, bw, G);
@@ -172,6 +198,24 @@
     out += U.kv(r2);
     if (w < 12) out += U.msg("info", "Lane width less than 12 ft: 12 ft is used for consistency and practicality (305-4.04(01) note 2).");
 
+    // ---- calculation steps: transition lengths
+    W.section("Transition lengths");
+    W.lookup({ title: "Maximum relative gradient", ref: "Figure 305-4F", html: E.row("V", "=", E.inp(V, "V"), E.unit("mph")), result: E.row("G", "=", E.val(G, 2), E.unit("%")) });
+    if (axis === "cl") W.lookup({ title: "Lanes rotated", ref: "305-4.03, Eq. 305-4.1", html: E.row(E.t("Centerline axis: lanes from the crown to the outside edge"), "=", E.inp(nl, "nl")), result: E.row("n_1", "=", E.out(n1, 0)) });
+    else W.eq({ title: "Lanes rotated (all lanes rotate about the " + (axis === "in" ? "inside" : "outside") + " edge)", ref: "305-4.03, Eq. 305-4.1", lhs: "n_1", sym: E.row(2, "×", E.t("lanes each side")), sub: E.row(2, "×", E.inp(nl, "nl")), result: E.out(n1, 0) });
+    W.lookup({ title: "Adjustment factor for lanes rotated", ref: "Figure 305-4F", html: E.row("n_1", "=", E.val(n1), ",", E.t(state ? "State highway system" : "off-system / restricted")), result: E.row("b_w", "=", E.val(bw, 2)) });
+    W.eq({ title: "Superelevation runoff length", ref: "Eq. 305-4.1", gov: true,
+      lhs: "L_r",
+      sym: E.frac(E.row("w", "·", "n_1", "·", "e", "·", "b_w"), "G"),
+      sub: E.frac(E.row(w < 12 ? E.val(12) : E.inp(w, "w"), "·", E.val(n1), "·", E.val(e, 1), "·", E.val(bw, 2)), E.val(G, 2)),
+      result: E.out(ro.raw, 1, "ft"),
+      then: ["rounded up to the next 5 ft", E.out(Lr, 0, "ft")],
+      note: w < 12 ? "Your lane width " + w + " ft is less than 12 ft, so 12 ft is used (305-4.04(01) note 2)." : "" });
+    W.eq({ title: "Tangent runout length", ref: "Eq. 305-4.2",
+      lhs: "TR", sym: E.frac(E.row("L_r", "·", "S_normal"), "e"),
+      sub: E.frac(E.row(E.val(Lr), "·", E.inp(sn, "sn")), E.val(e, 1)), result: E.out(TR, 1, "ft") });
+    W.eq({ title: "Total transition length", lhs: E.t("Total"), sym: E.row("L_r", "+", "TR"), sub: E.row(E.val(Lr), "+", E.val(TR, 1)), result: E.out(Lr + TR, 1, "ft") });
+
     if (isFinite(pc)) {
       var tanPart = dist * Lr;
       var sRunStart = pc - tanPart, sTR = sRunStart - TR, sFull = pc + (Lr - tanPart);
@@ -183,19 +227,38 @@
         ["PC", C.formatStation(pc)],
         ["Full superelevation " + e.toFixed(1) + "%", C.formatStation(sFull)]
       ];
+      var pcIn = E.inp(U.str("pc"), "pc"), fS = function (x) { return E.val(C.formatStation(x)); }, dr = Math.round(dist * 10000) / 10000;
+      W.section("Stations (approach end)");
+      W.eq({ title: "Begin runoff (outside lane flat, 0%)", ref: "305-4.04(03)", lhs: E.t("Begin runoff"), sym: E.row("PC", "−", E.t("share on tangent"), "×", "L_r"),
+        sub: E.row(pcIn, "−", E.inp(dr, "dist", 4), "×", E.val(Lr)), result: E.out(C.formatStation(sRunStart)) });
+      W.eq({ title: "Begin tangent runout (normal crown)", lhs: E.t("Begin TR"), sym: E.row(E.t("Begin runoff"), "−", "TR"), sub: E.row(fS(sRunStart), "−", E.val(TR, 1)), result: E.out(C.formatStation(sTR)) });
+      W.eq({ title: "Remove crown (outside lane at +S<sub>normal</sub>)", lhs: E.t("RC"), sym: E.row(E.t("Begin runoff"), "+", E.frac(E.row("L_r", "·", "S_normal"), "e")), sub: E.row(fS(sRunStart), "+", E.frac(E.row(E.val(Lr), "·", E.inp(sn, "sn")), E.val(e, 1))), result: E.out(C.formatStation(sRunStart + Lr * sn / e)) });
+      W.eq({ title: "Full superelevation", lhs: E.t("Full e"), sym: E.row("PC", "+", E.p(E.row(1, "−", E.t("share on tangent"))), "×", "L_r"),
+        sub: E.row(pcIn, "+", E.p(E.row(1, "−", E.inp(dr, "dist", 4))), "×", E.val(Lr)), result: E.out(C.formatStation(sFull)) });
       out += "<h3 style='margin-top:14px'>Stations (approach end)</h3>" + U.kv(st) + '<div class="src" style="font-size:.8rem;color:var(--ink-3)">The departure end mirrors these about the PT. Runoff split ' + Math.round(dist * 100) + "% on tangent / " + Math.round((1 - dist) * 100) + "% on curve.</div>";
     }
     if (isFinite(shw) && shw > 0) {
       var hs = shw <= 4 ? "Same plane as the travel lane (" + e.toFixed(1) + "%)" : (e <= 4 ? "4% (normal shoulder slope, away from traveled way)" : e <= 6 ? "2% down, away from the traveled way" : "1% toward the traveled way");
       var roll = shw <= 4 ? 0 : (e <= 4 ? e + 4 : e <= 6 ? e + 2 : e - 1);
+      W.section("High-side shoulder (305-4.06)");
+      if (shw <= 4) W.lookup({ title: "Shoulder slope", ref: "305-4.06(01)", html: E.row(E.t("paved shoulder"), E.inp(shw, "shw"), E.unit("ft"), "≤", 4, E.unit("ft")), result: E.t("same plane as the lane: no rollover") });
+      else {
+        var shs = e <= 4 ? -4 : e <= 6 ? -2 : 1;
+        W.lookup({ title: "Shoulder slope at full superelevation", ref: "305-4.06(01)", html: E.row(E.t("paved shoulder"), E.inp(shw, "shw"), E.unit("ft"), ">", 4, E.unit("ft"), ",", "e", "=", E.val(e, 1), E.unit("%")),
+          result: E.t(e <= 4 ? "4% away from the traveled way" : e <= 6 ? "2% away from the traveled way" : "1% toward the traveled way") });
+        W.eq({ title: "Rollover (algebraic difference)", ref: "305-4.06(01) item 2", lhs: E.t("Rollover"), sym: E.row("e", "−", "S_shoulder"), sub: E.row(E.val(e, 1), "−", E.val(shs, 0)), result: E.out(roll, 1, "%"),
+          note: "S<sub>shoulder</sub> is + toward the inside of the curve, − away from the traveled way." });
+        W.check({ title: "Rollover limit", ref: "305-4.06(01) item 2", lhs: E.val(roll, 1), op: "≤", rhs: E.c("8%"), ok: roll <= 8, yes: "OK", no: "Exceeds 8%" });
+      }
       out += "<h3 style='margin-top:14px'>Shoulders (305-4.06)</h3>" + U.kv([
         ["High-side shoulder slope", hs, "305-4.06(01)"],
         ["Rollover (algebraic difference)", U.fmt(roll, 1) + "% " + U.badge(roll <= 8, "≤ 8%", "> 8%"), "Maximum 8% (305-4.06(01) item 2)"],
         ["Low-side shoulder", "Normal slope until the lane reaches it, then in plane with the lane (" + e.toFixed(1) + "%)", "305-4.06(02)"]
       ]);
     }
-    U.$("results").innerHTML = out;
     if (axis !== "cl") out += U.msg("info", "Rotating about the " + (axis === "in" ? "inside" : "outside") + " edge doubles the rotated width, so Lr and TR are longer than for centerline rotation, and the centerline profile " + (axis === "in" ? "rises above" : "drops below") + " the profile grade through the transition. Edge and centerline elevations are shown below relative to the normal (tangent) centerline profile.");
+    U.$("results").innerHTML = out;
+    W.end();
     draw({ e: e, sn: sn, Lr: Lr, TR: TR, dist: dist, pc: pc, lw: isFinite(w) && w > 0 ? w : 12, nl: nl, axis: axis, shw: isFinite(shw) ? shw : 0 });
   }
 

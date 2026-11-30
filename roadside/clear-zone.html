@@ -67,6 +67,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-roadside.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -80,43 +81,126 @@
   }
   function runToCol(run) { if (run >= 6 - 1e-9) return "f6"; if (run >= 4 - 1e-9) return "f4"; return null; }
 
+  // ---- calculation-step helpers
+  var E = IDMSteps.E;
+  var PICK = { hi: "upper value", mid: "midpoint", lo: "lower value" };
+  function colLabel(key) { var c = IDM.road.clearZone.columns.filter(function (x) { return x.key === key; })[0]; return c ? c.label : key; }
+  function bandTxt(s) { return String(s).replace(/<=/g, "≤").replace(/>=/g, "≥"); }
+  function rangeTxt(cz) { return cz.lo + "–" + cz.hi; }
+  function aadtHtml(aadt) { return E.row(E.t("AADT"), "=", E.inp(aadt, "aadt")); }
+  // Figure 49-2A cell: speed row, AADT band, slope column
+  function czLookup(W, title, cz, V, aadt, colHtml) {
+    W.lookup({ title: title, ref: "Figure 49-2A",
+      html: E.row("V", "=", E.inp(V, "V"), E.unit("mph"), E.t("(row " + bandTxt(cz.speedBand) + ")"), ",", aadtHtml(aadt), E.t("(" + bandTxt(cz.aadtBand) + ")"), ",", colHtml),
+      result: E.row(E.val(rangeTxt(cz)), E.unit("ft"), cz.star ? E.t("*") : "") });
+  }
+  // value picked from the range
+  function pickStep(W, cz, pick, lhs, val) {
+    if (pick === "mid") W.eq({ title: "Midpoint of the range", ref: "Figure 49-2A", lhs: lhs,
+      sym: E.frac(E.row("CZ_low", "+", "CZ_high"), 2), sub: E.frac(E.row(E.val(cz.lo), "+", E.val(cz.hi)), 2), result: E.out(val, 1, "ft") });
+    else W.lookup({ title: (pick === "hi" ? "Upper" : "Lower") + " value of the range", ref: "Figure 49-2A",
+      html: E.row(E.inp(pick === "hi" ? "Upper value" : "Lower value", "pick"), E.t("of"), E.val(rangeTxt(cz)), E.unit("ft")),
+      result: E.row(lhs, "=", E.out(val, 1, "ft")) });
+  }
+
   function compute() {
     var V = U.num("V"), aadt = U.num("aadt"), ctx = U.str("ctx"), pick = U.str("pick"), mode = U.str("mode"), col = U.str("col");
     var R = U.num("R"), side = U.str("side"), row = U.num("row"), obj = U.num("obj"), cap = U.str("cap") === "yes";
     var out = "", rows = [], segs = parseSegs(U.str("segs")), avgInfo = null;
+    var W = IDMSteps.start();
     if (ctx === "vc") {
       var cz10 = isFinite(row) ? Math.min(10, row) : 10;
       out += U.stats([["Clear zone", U.fmt(cz10, 1), "ft"]]);
       out += U.msg("info", "Urban arterial, collector or local street with vertical curbs: minimum clear zone 10 ft from the edge of travel lane, or to the right-of-way line if less (49-2.03(03)). Appurtenance-free area 1.5 ft from face of curb (2.5 ft for traffic-signal supports).");
-      U.$("results").innerHTML = out; draw(cz10, cz10, [{ w: 30, run: 50 }], obj); return;
+      U.$("results").innerHTML = out; draw(cz10, cz10, [{ w: 30, run: 50 }], obj);
+      W.section("Urban street with vertical curbs");
+      W.lookup({ title: "Minimum clear zone", ref: "49-2.03(03)", html: E.inp("Urban with vertical curbs", "ctx"), result: E.row("CZ_min", "=", E.val(10), E.unit("ft")) });
+      if (isFinite(row)) W.eq({ title: "Clear zone (lesser of 10 ft and the right-of-way line)", ref: "49-2.03(03)", gov: true, lhs: "CZ",
+        sym: E.fn("min", E.row("CZ_min", ",", "ROW")), sub: E.fn("min", E.row(E.val(10), ",", E.inp(row, "row"))), result: E.out(cz10, 1, "ft") });
+      else W.lookup({ title: "Clear zone", ref: "49-2.03(03)", gov: true, html: E.t("No right-of-way distance entered"), result: E.row("CZ", "=", E.out(cz10, 1, "ft")) });
+      W.end();
+      return;
     }
     var cz, colUsed = col;
     if (mode === "avg") {
-      if (!segs.length) { U.$("results").innerHTML = U.msg("warn", "Enter slope segments as width@run, e.g. 8@25, 10@4."); return; }
+      if (!segs.length) { U.$("results").innerHTML = U.msg("warn", "Enter slope segments as width@run, e.g. 8@25, 10@4."); W.clear("Enter slope segments as width@run, e.g. 8@25, 10@4."); return; }
       // iterate per Example 49-2.2
-      var trial = C.clearZone(V, aadt, runToCol(segs[0].run) || "f4"), czv = pickVal(trial, pick), it = [], nonrec = null;
+      var startCol = runToCol(segs[0].run) || "f4";
+      var trial = C.clearZone(V, aadt, startCol);
+      if (!trial) { U.$("results").innerHTML = U.msg("fail", "AADT or speed outside Figure 49-2A."); W.clear("AADT or speed outside Figure 49-2A."); return; }
+      var czv = pickVal(trial, pick), it = [], nonrec = null;
       for (var k = 0; k < 12; k++) {
-        var used = [], acc = 0;
+        var used = [], acc = 0, brk = null;
         for (var i = 0; i < segs.length && acc < czv - 1e-9; i++) {
-          if (segs[i].run < 4 - 1e-9) { nonrec = { at: acc, run: segs[i].run }; break; }
-          var w = Math.min(segs[i].w, czv - acc); used.push({ w: w, run: cap ? Math.min(segs[i].run, 10) : segs[i].run }); acc += w;
+          if (segs[i].run < 4 - 1e-9) { nonrec = brk = { at: acc, run: segs[i].run }; break; }
+          var w = Math.min(segs[i].w, czv - acc); used.push({ w: w, run: cap ? Math.min(segs[i].run, 10) : segs[i].run, raw: segs[i].run, trimmed: w < segs[i].w - 1e-9 }); acc += w;
         }
-        if (acc < czv - 1e-9 && !nonrec && segs.length) { var last = segs[segs.length - 1]; if (last.run >= 4) used.push({ w: czv - acc, run: cap ? Math.min(last.run, 10) : last.run }); }
+        if (acc < czv - 1e-9 && !nonrec && segs.length) { var last = segs[segs.length - 1]; if (last.run >= 4) used.push({ w: czv - acc, run: cap ? Math.min(last.run, 10) : last.run, raw: last.run, ext: true }); }
         var W0 = used.reduce(function (a, s) { return a + s.w; }, 0);
         var avgRun = W0 > 0 ? W0 / used.reduce(function (a, s) { return a + s.w / s.run; }, 0) : segs[0].run;
         var c = runToCol(avgRun) || "f4";
         var nz = C.clearZone(V, aadt, c);
         var nv = pickVal(nz, pick);
-        it.push({ trial: czv, avgRun: avgRun, col: c, cz: nv });
+        it.push({ trial: czv, avgRun: avgRun, col: c, cz: nv, used: used, W0: W0, brk: brk, tbl: nz });
         if (Math.abs(nv - czv) < 0.5) { czv = nv; colUsed = c; break; }
         czv = nv; colUsed = c;
       }
       cz = C.clearZone(V, aadt, colUsed);
       avgInfo = { it: it, nonrec: nonrec };
+
+      // ---- calculation steps: slope averaging
+      W.section("Slope averaging (49-2.02(02))");
+      var flat = segs.filter(function (s) { return s.run > 10; });
+      if (flat.length && cap) W.lookup({ title: "Slopes flatter than 10:1 are taken as 10:1", ref: "49-2.02(02)",
+        html: E.row.apply(null, flat.map(function (s, n) { return E.row(n ? "," : "", E.inp(s.run, "segs"), E.t(":1")); })),
+        result: E.row(E.val(10), E.t(":1")) });
+      else if (flat.length) W.text("Slopes flatter than 10:1 are used as entered (cap turned off, as in Example 49-2.2).");
+      W.lookup({ title: "Starting trial clear zone (column of the first slope)", ref: "Figure 49-2A",
+        html: E.row("S_1", "=", E.inp(segs[0].run, "segs"), E.t(":1 → " + colLabel(startCol) + ","), "V", "=", E.inp(V, "V"), E.unit("mph"), ",", aadtHtml(aadt)),
+        result: E.row(E.val(rangeTxt(trial)), E.unit("ft"), E.t("→ " + PICK[pick]), E.out(pickVal(trial, pick), 1, "ft")) });
+      it.forEach(function (t, n) {
+        var tag = "Trial " + (n + 1) + ": ", notes = [];
+        if (t.used.some(function (s) { return s.trimmed; })) notes.push("The last slope is cut off at the trial clear-zone width.");
+        if (t.used.some(function (s) { return s.ext; })) notes.push("The last slope is extended to the trial clear-zone width.");
+        if (cap && t.used.some(function (s) { return s.raw > 10; })) notes.push("Slopes flatter than 10:1 use S = 10.");
+        if (t.brk) notes.push("A " + t.brk.run + ":1 slope (steeper than 4:1) begins " + U.fmt(t.brk.at, 1) + " ft out; it is non-recoverable and is not averaged (49-2.03(01)).");
+        if (!t.used.length) {
+          W.text(tag + "the first slope is steeper than 4:1, so there is nothing to average; its run is used.");
+        } else {
+          var sd = t.used.reduce(function (a, s) { return a + s.w / s.run; }, 0);
+          var fr = t.used.map(function (s, m) {
+            var wH = s.trimmed || s.ext ? E.val(s.w, 2) : E.inp(s.w, "segs");
+            var sH = s.run !== s.raw ? E.val(s.run) : E.inp(s.run, "segs");
+            return E.row(m ? "+" : "", E.frac(wH, sH));
+          });
+          W.eq({ title: tag + "drop across the trial width of " + U.fmt(t.trial, 1) + " ft", ref: "49-2.02(02)",
+            lhs: "Σd", sym: E.row("Σ", E.frac("w_i", "S_i")), sub: E.row.apply(null, fr), result: E.out(sd, 3, "ft"),
+            note: "Each slope drops d<sub>i</sub> = w<sub>i</sub> / S<sub>i</sub> over its width w<sub>i</sub> (S<sub>i</sub> is the run in S:1). " + notes.join(" ") });
+          W.eq({ title: tag + "weighted average slope", ref: "49-2.02(02)",
+            lhs: "S_avg", sym: E.frac("Σw_i", "Σd"), sub: E.frac(E.val(t.W0, 2), E.val(sd, 3)), result: E.row(E.out(t.avgRun, 2), E.t(":1")) });
+        }
+        W.lookup({ title: tag + "clear zone for the average slope", ref: "Figure 49-2A",
+          html: E.row("S_avg", "=", E.val(t.avgRun, 2), E.t(":1 → " + colLabel(t.col))),
+          result: E.row(E.val(rangeTxt(t.tbl)), E.unit("ft"), E.t("→ " + PICK[pick]), E.out(t.cz, 1, "ft")),
+          note: runToCol(t.avgRun) ? "" : "Slopes steeper than 4:1 have no foreslope column; the 5:1 or 4:1 column is used." });
+        var conv = Math.abs(t.cz - t.trial) < 0.5;
+        W.check({ title: tag + "converged?", ref: "Example 49-2.2", lhs: E.abs(E.row(E.val(t.cz, 1), "−", E.val(t.trial, 1))), op: "<", rhs: E.row(E.c(0.5), E.unit("ft")),
+          ok: conv, yes: "Converged", no: n === it.length - 1 ? "Stopped after " + it.length + " trials" : "Next trial" });
+      });
     } else cz = C.clearZone(V, aadt, col);
-    if (!cz) { U.$("results").innerHTML = U.msg("fail", "AADT or speed outside Figure 49-2A."); return; }
+    if (!cz) { U.$("results").innerHTML = U.msg("fail", "AADT or speed outside Figure 49-2A."); W.clear("AADT or speed outside Figure 49-2A."); return; }
     var czt = pickVal(cz, pick);
     var low = V <= 35 && czt < 10;
+
+    // ---- calculation steps: tangent clear zone
+    W.section("Tangent clear zone");
+    czLookup(W, "Clear-zone range", cz, V, aadt, mode === "avg" ? E.val(cz.column) : E.inp(cz.column, "col"));
+    pickStep(W, cz, pick, low ? "CZ" : "CZ_t", czt);
+    if (V <= 35) {
+      W.check({ title: "Low-speed minimum", ref: "49-2.03(02)", lhs: E.val(czt, 1), op: low ? "<" : "≥", rhs: E.row(E.c(10), E.unit("ft")), ok: !low, yes: "OK", no: "Raised to 10 ft" });
+      if (low) W.lookup({ title: "Tangent clear zone", ref: "49-2.03(02)", html: E.row("V", "=", E.inp(V, "V"), E.unit("mph"), "≤", 35, E.unit("mph")), result: E.row("CZ_t", "=", E.out(10, 1, "ft")) });
+    }
+
     if (low) czt = 10;
     rows.push(["Figure 49-2A range", cz.cell + " ft", cz.column + "; V " + cz.speedBand + " mph; AADT " + cz.aadtBand]);
     rows.push(["Tangent clear zone, CZt", U.fmt(czt, 1) + " ft", (pick === "hi" ? "Upper" : pick === "mid" ? "Midpoint" : "Lower") + " value" + (low ? "; raised to the 10-ft minimum (49-2.03(02))" : "")]);
@@ -133,6 +217,47 @@
     var gov = czc;
     if (isFinite(row) && row < gov) { rows.push(["Right-of-way limit", U.fmt(row, 1) + " ft", "Clear zone beyond the ROW: use the ROW line (49-2.01 item 3)"]); gov = row; }
     rows.push(["Design clear-zone width", U.fmt(gov, 1) + " ft", "", "gov"]);
+
+    // ---- calculation steps: horizontal curve
+    var Rh = E.row("R", "=", E.inp(R, "R"), E.unit("ft"));
+    if (R > 0 && side === "out") {
+      var kd = IDM.road.kcz;
+      W.section("Horizontal curve (49-2.02(01))");
+      if (R > kd.rows[0][0]) W.lookup({ title: "Curve correction factor", ref: "Figure " + kd.figure + " note 2", html: E.row(Rh, ">", E.val(kd.rows[0][0]), E.unit("ft")), result: E.row("K_cz", "=", E.out(kz.k, 3), E.t("(no adjustment)")) });
+      else if (kz.k === null) W.lookup({ title: "Curve correction factor", ref: "Figure " + kd.figure, html: E.row("V", "=", E.inp(V, "V"), E.unit("mph"), ",", Rh), result: E.t("not tabulated"), note: kz.note });
+      else {
+        // rebuild the Figure 49-2B column used by C.kcz to show the bracketing rows
+        var Vk = V < 40 ? 40 : V, jk = kd.speeds.indexOf(Vk), rr = [], kk = [], bk = null;
+        kd.rows.forEach(function (r) { if (r[jk + 1] !== null) { rr.push(r[0]); kk.push(r[jk + 1]); } });
+        for (var q = 0; q < rr.length - 1; q++) if (R <= rr[q] && R >= rr[q + 1]) { bk = { R1: rr[q], R2: rr[q + 1], K1: kk[q], K2: kk[q + 1] }; break; }
+        var Vh = E.row("V", "=", E.inp(V, "V"), E.unit("mph"), V < 40 ? E.t("(40 mph column used)") : "");
+        if (!bk || R === bk.R1 || R === bk.R2) W.lookup({ title: "Curve correction factor", ref: "Figure " + kd.figure, html: E.row(Vh, ",", Rh), result: E.row("K_cz", "=", E.out(kz.k, 3)) });
+        else W.eq({ title: "Curve correction factor (straight line between radii)", ref: "Figure " + kd.figure + " note 4",
+          lhs: "K_cz", sym: E.row("K_1", "+", E.p(E.row("K_2", "−", "K_1")), "×", E.frac(E.row("R_1", "−", "R"), E.row("R_1", "−", "R_2"))),
+          sub: E.row(E.val(bk.K1, 1), "+", E.p(E.row(E.val(bk.K2, 1), "−", E.val(bk.K1, 1))), "×", E.frac(E.row(E.val(bk.R1), "−", E.inp(R, "R")), E.row(E.val(bk.R1), "−", E.val(bk.R2)))),
+          result: E.out(kz.k, 3),
+          note: "Rows R<sub>1</sub> = " + bk.R1 + " ft and R<sub>2</sub> = " + bk.R2 + " ft in the " + Vk + " mph column" + (V < 40 ? " (Figure 49-2B starts at 40 mph)" : "") + "." });
+      }
+      if (kz.k !== null) {
+        W.eq({ title: "Clear zone on the outside of the curve", ref: "Figure " + kd.figure + " note 3", lhs: "CZ_c", sym: E.row("K_cz", "×", "CZ_t"),
+          sub: E.row(E.val(kz.k, 3), "×", E.val(czt, 1)), result: E.out(czc, 1, "ft") });
+        if (kz.k > 1) W.eq({ title: "Transition length before the PC and beyond the PT", ref: "Figure 49-2C", lhs: "L", sym: E.row(E.c(kd.transition.factor), "V"),
+          sub: E.row(E.c(kd.transition.factor), "×", E.inp(V, "V")), result: E.out(kd.transition.factor * V, 0, "ft") });
+      }
+    } else if (R > 0) {
+      W.section("Horizontal curve (49-2.02(01))");
+      W.lookup({ title: "Curve correction", ref: "Figure 49-2B note 1", html: E.row(E.inp("Inside of curve", "side"), ",", Rh), result: E.t("no correction (Kcz applies to the outside of a curve)") });
+    }
+
+    // ---- calculation steps: design width
+    W.section("Design clear-zone width");
+    var czSym = czc !== czt || (kz && kz.k !== null) ? "CZ_c" : "CZ_t";
+    if (isFinite(row)) {
+      W.check({ title: "Right-of-way limit", ref: "49-2.01 item 3", lhs: E.row("ROW", "=", E.inp(row, "row"), E.unit("ft")), op: row < czc ? "<" : "≥", rhs: E.row(czSym, "=", E.val(czc, 1), E.unit("ft")),
+        ok: null, note: row < czc ? "The clear zone extends beyond the right of way, so the right-of-way line is the limit." : "The right of way does not limit the clear zone." });
+      W.eq({ title: "Design clear-zone width", gov: true, lhs: "CZ", sym: E.fn("min", E.row(czSym, ",", "ROW")),
+        sub: E.fn("min", E.row(E.val(czc, 1), ",", E.inp(row, "row"))), result: E.out(gov, 1, "ft") });
+    } else W.lookup({ title: "Design clear-zone width", gov: true, html: E.row(czSym, E.t(czSym === "CZ_c" ? "(curve clear zone)" : "(tangent clear zone)")), result: E.row("CZ", "=", E.out(gov, 1, "ft")) });
     out += U.stats([["Range (Fig. 49-2A)", cz.cell.replace("*", "") , "ft"], ["Tangent CZt", U.fmt(czt, 1), "ft"], ["Design CZ", U.fmt(gov, 1), "ft"]]);
     out += U.kv(rows);
     if (cz.star) out += U.msg("info", "Asterisked value: " + IDM.road.clearZone.notes.star);
@@ -143,13 +268,21 @@
       if (avgInfo.nonrec) {
         var onSlope = gov - avgInfo.nonrec.at;
         if (onSlope > 0) out += U.msg("warn", "A slope steeper than 4:1 (" + avgInfo.nonrec.run + ":1) begins " + U.fmt(avgInfo.nonrec.at, 1) + " ft from the edge of travel lane, inside the clear zone. It is non-recoverable and was not averaged. Provide a clear runout area at its toe at least " + U.fmt(Math.max(onSlope, 12), 1) + " ft wide (greater of the remaining clear zone or 12 ft; 49-2.03(01) item 2.c, Figure 49-2F).");
+        if (onSlope > 0) {
+          W.eq({ title: "Clear zone remaining past the start of the non-recoverable slope", ref: "49-2.03(01) item 2.c", lhs: E.t("Remaining"), sym: E.row("CZ", "−", E.t("offset to the " + avgInfo.nonrec.run + ":1 slope")),
+            sub: E.row(E.val(gov, 1), "−", E.val(avgInfo.nonrec.at, 1)), result: E.out(onSlope, 1, "ft") });
+          W.eq({ title: "Clear runout area at the toe", ref: "49-2.03(01) item 2.c, Figure 49-2F", lhs: E.t("Runout"), sym: E.fn("max", E.row(E.t("Remaining"), ",", 12, E.unit("ft"))),
+            sub: E.fn("max", E.row(E.val(onSlope, 1), ",", E.val(12))), result: E.out(Math.max(onSlope, 12), 1, "ft") });
+        }
       }
     }
     if (isFinite(obj)) {
       var ok = obj >= gov - 1e-9;
+      W.check({ title: "Fixed object", ref: "49-2.01, 49-3.0", lhs: E.row(E.t("object at"), E.inp(obj, "obj"), E.unit("ft")), op: ok ? "≥" : "<", rhs: E.row("CZ", "=", E.val(gov, 1), E.unit("ft")), ok: ok, yes: "Outside CZ", no: "Inside CZ" });
       out += U.msg(ok ? "pass" : "fail", "Fixed object at " + U.fmt(obj, 1) + " ft is " + (ok ? "outside" : "inside") + " the clear zone of " + U.fmt(gov, 1) + " ft. " + (ok ? "" : "Remove, relocate, make breakaway, or shield it (Section 49-3.0). ") + U.badge(ok, "Outside CZ", "Inside CZ"));
     }
     U.$("results").innerHTML = out;
+    W.end();
     draw(czt, gov, mode === "avg" ? segs : [{ w: gov + 15, run: col === "f6" ? 6 : col === "f4" ? 4 : 0 }], obj, col);
   }
 

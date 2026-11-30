@@ -74,6 +74,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-cross-section.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -88,10 +89,26 @@
     return { cls: "pass", badge: '<span class="badge pass">OK</span>' };
   }
 
+  function rt(v) { return isFinite(v) ? v + ":1" : "(not entered)"; }
+
   function compute() {
     var scope = U.str("scope"), area = U.str("area"), cls = U.str("cls"), V = U.num("V"), curb = U.str("curb") === "yes", sw = U.str("sidewalk") === "yes";
     var sec = U.str("sec"), H = U.num("H"), sh = U.num("sh") || 0, cz = U.num("cz"), s1 = U.num("s1"), s2 = U.num("s2"), rock = U.str("rock") === "yes";
     var rows = [], msgs = [], crit = "", c1 = null, c2 = null, fig = "";
+    var W = IDMSteps.start(), E = IDMSteps.E;
+    var selTxt = function (id) { var el = U.$(id); return el && el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : ""; };
+    var rat = function (v) { return E.row(v, E.t(":1")); };
+    // one judge() result as steps: slope >= maximum (and >= desirable). H:1 ratios: a larger H is flatter.
+    var jNote = false;
+    function jStep(title, ref, run, id, maxRun, desRun) {
+      if (!isFinite(run)) { W.text(title + ": not entered, so not checked."); return; }
+      W.check({ title: title + " vs. maximum", ref: ref, lhs: E.row(E.inp(run, id), E.t(":1")), op: "≥", rhs: E.row(E.val(maxRun), E.t(":1")), ok: !(run + 1e-9 < maxRun), yes: "OK", no: "Steeper than " + maxRun + ":1",
+        note: jNote ? "" : "H:1 slopes: the larger the first number, the flatter the slope, so the proposed ratio must be at least the maximum-slope ratio." });
+      jNote = true;
+      if (desRun) W.check({ title: title + " vs. desirable", ref: ref, lhs: E.row(E.inp(run, id), E.t(":1")), op: "≥", rhs: E.row(E.val(desRun), E.t(":1")), ok: !(run + 1e-9 < desRun), yes: "Meets desirable", no: "Below desirable" });
+    }
+    var who = E.row(E.inp(selTxt("area"), "area"), ",", E.inp(selTxt("cls"), "cls"));
+    W.section("IDM side-slope criterion");
     if (sec === "fill") {
       if (curb) {
         fig = "45-3B";
@@ -100,19 +117,26 @@
         else if (area === "rural" && cls === "loc") { crit = H > 30 ? "3:1 maximum (fill > 30 ft)" : "Desirable 4:1, maximum 3:1"; c1 = H > 30 ? [3] : [3, 4]; c2 = c1; }
         else { crit = "3:1 maximum"; c1 = [3]; c2 = [3]; }
         var X = area === "rural" ? (sw ? 11 : 5) : (sw ? 11 : 5);
+        W.lookup({ title: "Fill-slope criterion (curbed)", ref: "Figure 45-3B", html: E.row(who, H > 30 && area === "rural" && cls === "loc" ? E.row(",", "H", "=", E.inp(H, "H"), E.unit("ft"), ">", 30, E.unit("ft")) : ""), result: E.t(crit) });
+        W.lookup({ title: "Start of the fill slope behind the curb (12:1)", ref: "Figure 45-3B", html: E.row(E.t("sidewalk:"), E.inp(selTxt("sidewalk"), "sidewalk")), result: E.row("X", "=", E.val(X), E.unit("ft")),
+          note: area === "rural" ? "Rural: 5 ft, or 11 ft with sidewalk." : "Urban: 11 ft, or 5 ft without sidewalk." });
         msgs.push(U.msg("info", "Figure 45-3B: begin the fill slope " + X + " ft behind the curb on a 12:1 slope (" + (area === "rural" ? "5 ft, or 11 ft with sidewalk" : "11 ft, or 5 ft without sidewalk") + ")."));
       } else {
         fig = "45-3A";
         if (cls === "loc" && area === "rural") { crit = H > 30 ? "3:1 maximum (fill > 30 ft)" : "Desirable 4:1, maximum 3:1 (fill 0-30 ft)"; c1 = H > 30 ? [3] : [3, 4]; c2 = c1; }
         else if (cls === "loc") { crit = "3:1 maximum"; c1 = [3]; c2 = [3]; }
         else { crit = "6:1 to clear-zone edge; 3:1 maximum to toe (see Section 49-2.03)"; c1 = [6]; c2 = [3]; }
+        W.lookup({ title: "Fill-slope criterion (uncurbed)", ref: "Figure 45-3A", html: E.row(who, cls === "loc" && area === "rural" ? E.row(",", "H", "=", E.inp(H, "H"), E.unit("ft"), H > 30 ? ">" : "≤", 30, E.unit("ft")) : ""), result: E.t(crit) });
       }
       rows.push(["IDM criterion, Figure " + fig, crit, scope === "4r" ? "New construction" : "Shown for reference (3R: see below)"]);
       if (c1) {
         var j1 = judge(s1, c1[0], c1[1]), j2 = judge(s2, c2[0], c2[1]);
-        rows.push(["Slope within clear zone: " + s1 + ":1", j1.badge, ""]);
-        rows.push(["Slope beyond clear zone to toe: " + s2 + ":1", j2.badge, ""]);
-      }
+        rows.push(["Slope within clear zone: " + rt(s1), j1.badge, ""]);
+        rows.push(["Slope beyond clear zone to toe: " + rt(s2), j2.badge, ""]);
+        W.section("Proposed fill slopes");
+        jStep("Slope within clear zone", "Figure " + fig, s1, "s1", c1[0], c1[1]);
+        jStep("Slope beyond clear zone to toe", "Figure " + fig, s2, "s2", c2[0], c2[1]);
+      } else W.text("No slope criterion applies (freeways are N/A in Figure 45-3B), so the proposed slopes are not checked against it.");
     } else {
       if (curb) {
         fig = "45-3D";
@@ -122,7 +146,11 @@
         else if (cls === "loc") { crit = "Shelf " + shelf + " ft; backslope 3:1"; c2 = [3]; }
         else { crit = "Shelf " + shelf + " ft; backslope 4:1"; c2 = [4]; }
         rows.push(["IDM criterion, Figure 45-3D", crit, ""]);
-        if (c2) rows.push(["Backslope " + s2 + ":1", judge(s2, c2[0]).badge, ""]);
+        if (c2) rows.push(["Backslope " + rt(s2), judge(s2, c2[0]).badge, ""]);
+        W.lookup({ title: "Shelf width behind the curb", ref: "Figure 45-3D", html: E.row(E.t("sidewalk:"), E.inp(selTxt("sidewalk"), "sidewalk")), result: E.row(E.t("shelf"), "=", E.val(shelf), E.unit("ft")), note: "11 ft, or 5 ft without sidewalk." });
+        W.lookup({ title: "Cut backslope criterion (curbed)", ref: "Figure 45-3D", html: who, result: E.t(crit) });
+        if (c2) { W.section("Proposed cut slopes"); jStep("Backslope", "Figure 45-3D", s2, "s2", c2[0]); }
+        else W.text("No backslope criterion applies (freeways are N/A in Figure 45-3D).");
       } else {
         fig = "45-3C";
         var fs, bs, txt;
@@ -132,13 +160,31 @@
         else if (area === "rural") { fs = [V >= 50 ? 4 : 3]; bs = fs; txt = "Foreslope and backslope " + (V >= 50 ? "4:1 maximum (V ≥ 50 mph)" : "3:1 maximum (V ≤ 45 mph)") + "; ditch desirable 4 ft, minimum V"; }
         else { fs = [3]; bs = [3]; txt = "Foreslope and backslope 3:1 maximum; ditch desirable 4 ft, minimum V"; }
         rows.push(["IDM criterion, Figure 45-3C", txt, "Backslope values are maximum for earth cut"]);
-        rows.push(["Foreslope " + s1 + ":1", judge(s1, fs[0], fs[1]).badge, ""]);
-        rows.push(["Backslope " + s2 + ":1 (beyond the 4:1 segment where applicable)", judge(s2, bs[0]).badge, ""]);
+        var cond = cls === "fwy" ? E.row(",", "H", "=", E.inp(H, "H"), E.unit("ft"), H > 10 ? ">" : "≤", 10, E.unit("ft")) : (cls === "loc" && area === "rural") ? E.row(",", "V", "=", E.inp(V, "V"), E.unit("mph"), V >= 50 ? "≥" : "<", 50, E.unit("mph")) : "";
+        W.lookup({ title: "Cut-slope criterion (uncurbed)", ref: "Figure 45-3C", html: E.row(who, cond), result: E.t(txt), note: "Backslope values are maximum for earth cut." });
+        W.section("Proposed cut slopes");
+        jStep("Foreslope", "Figure 45-3C", s1, "s1", fs[0], fs[1]);
+        jStep("Backslope (beyond the 4:1 segment where applicable)", "Figure 45-3C", s2, "s2", bs[0]);
+        rows.push(["Foreslope " + rt(s1), judge(s1, fs[0], fs[1]).badge, ""]);
+        rows.push(["Backslope " + rt(s2) + " (beyond the 4:1 segment where applicable)", judge(s2, bs[0]).badge, ""]);
       }
     }
     var out = U.kv(rows.map(function (r) { return [r[0] + (r[2] ? '<div class="src">' + r[2] + "</div>" : ""), r[1]]; }));
     msgs.forEach(function (m) { out += m; });
     var steep = Math.min(isFinite(s1) ? s1 : 99, isFinite(s2) ? s2 : 99);
+    W.section("2:1 slope policy (45-3.03)");
+    if (steep === 99) W.text("No slopes entered.");
+    else {
+      W.eq({ title: "Steepest proposed slope", lhs: E.t("steepest"), sym: E.fn("min", E.row("s_1", ",", "s_2")),
+        sub: E.fn("min", E.row(isFinite(s1) ? E.inp(s1, "s1") : E.t("blank"), ",", isFinite(s2) ? E.inp(s2, "s2") : E.t("blank"))), result: E.row(E.out(steep), E.t(":1")) });
+      W.check({ title: "Flatter than 2:1", ref: scope === "4r" ? "45-3.03(01)" : "45-3.03(02)", lhs: rat(E.val(steep)), op: ">", rhs: rat(E.c(2)), ok: !(steep <= 2 + 1e-9), yes: "OK",
+        no: scope === "4r" ? "Level Two design exception" : "3R: try 3:1, then 2.5:1",
+        note: steep <= 2 + 1e-9 ? (scope === "4r" ? "4R project: a 2:1 slope needs Level Two design-exception documentation at the grade-review stage." : "3R project: consider 3:1, then 2.5:1, before 2:1.") : "" });
+      if (steep > 2 + 1e-9) W.check({ title: "3:1 or flatter", ref: "45-3.03, 49-4.04", lhs: rat(E.val(steep)), op: "≥", rhs: rat(E.c(3)), ok: !(steep < 3), yes: "OK", no: "Steeper than 3:1",
+        note: steep < 3 ? "Steeper than 3:1: see Section 45-3.03; consider guardrail warrants (Section 49-4.04, Figure 49-3B) for embankments." : "" });
+    }
+    if (scope === "3r") W.text("3R project: Figures 45-3A to 45-3D are for new construction and are shown for reference; the Chapter 55 figures and Section 45-3.03(02) apply.");
+    if (rock) W.text("Rock cut: use 3:1 rather than 2:1 unless good slope stability or sound rock has been verified (45-3.03(01)).");
     if (steep <= 2 + 1e-9) {
       out += U.msg(scope === "4r" ? "fail" : "warn", scope === "4r" ? "A 2:1 (or steeper) slope on a 4R project requires Level Two design-exception documentation at the grade-review stage, including the economic or environmental reasons (45-3.03(01))." : "3R: consider 3:1, then 2.5:1, before using 2:1 (45-3.03(02)). Protect 2:1 slopes with erosion-control blankets and capping soil.");
     } else if (steep < 3) out += U.msg("warn", "Slope steeper than 3:1: see Section 45-3.03; consider guardrail warrants in Section 49-4.04 (Figure 49-3B) for embankments.");
@@ -148,16 +194,28 @@
     if (sec === "fill") {
       var rec = s1 >= 4 ? "Recoverable (4:1 or flatter): may be slope-averaged within the clear zone." : "Non-recoverable (steeper than 4:1): not included in slope averaging.";
       out += U.msg(s1 >= 4 ? "pass" : "warn", "Slope within clear zone: " + rec);
+      W.section("Recoverability (Chapter 49)");
+      W.check({ title: "Slope within the clear zone is recoverable", ref: "49-2.03(01)", lhs: rat(isFinite(s1) ? E.inp(s1, "s1") : E.t("blank")), op: "≥", rhs: rat(E.c(4)), ok: s1 >= 4, yes: "Recoverable", no: "Non-recoverable",
+        note: s1 >= 4 ? "4:1 or flatter: may be slope-averaged within the clear zone." : "Steeper than 4:1: not included in slope averaging." });
       if (isFinite(cz) && isFinite(H)) {
         var reach = sh + s1 * H; // horizontal extent of fill at slope s1 (if single slope to toe)
         if (s1 < 4 && cz > sh) {
           var onSlope = Math.min(cz - sh, s1 * H);
           var run = Math.max(onSlope, IDM.road ? 12 : 12);
+          W.eq({ title: "Horizontal run of the slope (single slope to the toe)", lhs: E.t("run"), sym: E.row("H", "×", "s_1"), sub: E.row(E.inp(H, "H"), "×", E.inp(s1, "s1")), result: E.out(s1 * H, 1, "ft") });
+          W.eq({ title: "Clear zone beyond the shoulder", lhs: E.t("CZ on slope"), sym: E.row("CZ", "−", E.t("shoulder")), sub: E.row(E.inp(cz, "cz"), "−", E.inp(sh, "sh")), result: E.out(cz - sh, 1, "ft") });
+          W.eq({ title: "Clear zone on the non-recoverable slope", lhs: E.t("on slope"), sym: E.fn("min", E.row("CZ", "−", E.t("shoulder"), ",", "H", "×", "s_1")), sub: E.fn("min", E.row(E.val(cz - sh, 1), ",", E.val(s1 * H, 1))), result: E.out(onSlope, 1, "ft") });
+          W.eq({ title: "Clear runout area at the toe", ref: "49-2.03(01) item 2.c", gov: true, lhs: E.t("runout"), sym: E.fn("max", E.row(E.t("on slope"), ",", 12, E.unit("ft"))), sub: E.fn("max", E.row(E.val(onSlope, 1), ",", 12)), result: E.out(Math.max(onSlope, 12), 1, "ft") });
           out += U.msg("info", "Clear zone extends " + U.fmt(onSlope, 1) + " ft onto the non-recoverable slope. Provide a clear runout area at the toe of at least " + U.fmt(Math.max(onSlope, 12), 1) + " ft (the greater of that width or 12 ft, 49-2.03(01) item 2.c).");
         }
       }
     }
+    if (sec === "fill" && !(s1 < 4 && cz > sh && isFinite(cz) && isFinite(H))) {
+      if (s1 < 4 && isFinite(cz) && isFinite(H)) W.check({ title: "Clear zone reaches the slope", lhs: E.row("CZ", "=", E.inp(cz, "cz"), E.unit("ft")), op: ">", rhs: E.row(E.t("shoulder"), E.inp(sh, "sh"), E.unit("ft")), ok: false, no: "No", note: "The clear zone ends on the shoulder, so no runout area is needed." });
+      else if (s1 < 4) W.text("Enter H and the clear-zone width to size the clear runout area at the toe.");
+    }
     U.$("results").innerHTML = out;
+    W.end();
     draw(sec, H, sh, cz, s1, s2, cls, curb);
   }
 

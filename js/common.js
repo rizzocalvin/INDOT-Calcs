@@ -192,6 +192,7 @@
       try { fn(); } catch (err) {
         var r = UI.$("results");
         if (r) r.innerHTML = '<div class="msg fail">Calculation error: ' + esc(err.message) + "</div>";
+        if (window.IDMSteps && document.getElementById("steps")) IDMSteps.clear("Calculation error: " + esc(err.message));
         if (window.console) console.error(err);
       }
       var parts = [];

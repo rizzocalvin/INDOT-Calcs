@@ -62,6 +62,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-intersections.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -81,11 +82,33 @@
       ["TWLTL transition taper", "100 ft", "Figure 502-2J"],
       ["Turn-lane entrance taper", "100 ft single / 150 ft dual (urban)", "46-4.02(02)"]
     ]);
+    // ---- calculation steps: Figure 502-2J
+    var W = IDMSteps.start(), E = IDMSteps.E, tName = type === "merge" ? "Merging taper (lane drop)" : "Lane-shift taper";
+    W.section("Merging or lane-shift taper (Figure 502-2J)");
+    W.lookup({ title: "Merging taper rate", ref: "Figure 502-2J", html: E.row("V", "=", E.inp(V, "V"), E.unit("mph")), result: E.row(E.t("rate"), "=", E.val(rate), E.t(": 1")) });
+    if (isFinite(L)) W.eq({ title: tName, ref: "Figure 502-2J note 1", gov: true, lhs: "L", sym: E.row(E.t("rate"), "×", E.t("offset")), sub: E.row(E.val(rate), "×", E.inp(off, "off")), result: E.out(L, 1, "ft"),
+      then: Math.abs(L - Math.round(L)) > 1e-9 ? ["shown to the nearest ft", E.out(L, 0, "ft")] : undefined });
+    else W.text("Enter the lateral offset distance to calculate the taper length.");
+    W.eq({ title: "Downstream recovery taper", ref: "Figure 502-2J", lhs: "L_rec,min", sym: E.row(E.c(50) + E.unit("ft/lane"), "×", "n"), sub: E.row(50, "×", E.inp(nl, "nl")), result: E.out(50 * nl, 0, "ft"),
+      then: [["desirable, 100 ft per lane", E.row(100, "×", E.inp(nl, "nl"), "=", E.out(100 * nl, 0, "ft"))]], note: "n = lanes for the downstream recovery taper." });
+    W.lookup({ title: "Fixed taper lengths", ref: "Figure 502-2J, 46-4.02(02)", html: E.t("TWLTL transition taper; turn-lane entrance taper"), result: E.row(E.val(100), E.unit("ft"), E.t(";"), E.val(100), E.unit("ft"), E.t("single /"), E.val(150), E.unit("ft"), E.t("dual (urban)")) });
+
     var V2 = U.num("V2"), w2 = U.num("w2"), urb = U.str("urb") === "yes";
     var r = C.rowBySpeed(IDM.int.throughLaneExt.table, V2);
     if (r) {
       var Ld = r[2] * w2;
-      out += "<h3 style='margin-top:14px'>Added through lane (Figure 46-7A)</h3>" + U.kv([
+      // ---- calculation steps: Figure 46-7A
+      W.section("Added through lane at an intersection (Figure 46-7A)");
+      W.lookup({ title: "Acceleration distance (stop to 6 mph below running speed)", ref: "Figure 46-7A", html: E.row("V", "=", E.inp(V2, "V2"), E.unit("mph")), result: E.row("D_E", "=", E.val(r[1]), E.unit("ft")) });
+      W.lookup({ title: "Lane-drop taper rate", ref: "Figure 46-7A", html: E.row("V", "=", E.inp(V2, "V2"), E.unit("mph")), result: E.row(E.t("rate"), "=", E.val(r[2]), E.t(": 1")) });
+      if (isFinite(Ld)) {
+        W.eq({ title: "Lane-drop taper length", ref: "Figure 46-7A", gov: true, lhs: "L", sym: E.row(E.t("rate"), "×", "w"), sub: E.row(E.val(r[2]), "×", E.inp(w2, "w2")), result: E.out(Ld, 0, "ft") });
+        if (urb) W.check({ title: "Urban taper minimum (sharper taper allowed)", ref: "Figure 46-7A note 3", lhs: E.row("L", "=", E.val(Ld, 0), E.unit("ft")), op: "≥", rhs: E.row(300, E.unit("ft")), ok: Ld >= 300, yes: "OK", no: "Below 300 ft" });
+        W.eq({ title: "Downstream lane plus taper", ref: "Figure 46-7A", lhs: E.t("Total"), sym: E.row("D_E", "+", "L"), sub: E.row(E.val(r[1]), "+", E.val(Ld)), result: E.out(r[1] + Ld, 0, "ft") });
+      } else W.text("Enter the lane width dropped to calculate the lane-drop taper.");
+      var r502s = C.taperRate(V2);
+      if (r502s && r502s !== r[2]) W.text("Figure 46-7A uses " + r[2] + ":1 at " + V2 + " mph; Figure 502-2J uses " + r502s + ":1.");
+      out +="<h3 style='margin-top:14px'>Added through lane (Figure 46-7A)</h3>" + U.kv([
         ["Acceleration distance DE (minimum)", r[1] + " ft", "Stop to 6 mph below running speed"],
         ["Lane-drop taper rate", r[2] + ":1", "Figure 46-7A"],
         ["Lane-drop taper length", U.fmt(Ld, 0) + " ft" + (urb ? " (urban: sharper allowed, ≥ 300 ft)" : ""), r[2] + " × " + w2 + " ft", "gov"],
@@ -95,8 +118,9 @@
       var r502 = C.taperRate(V2);
       if (r502 && r502 !== r[2]) out += U.msg("info", "Figure 46-7A uses " + r[2] + ":1 at " + V2 + " mph while Figure 502-2J uses " + r502 + ":1; the two IDM figures differ, so confirm which governs for your project.");
     }
+    W.end();
     U.$("results").innerHTML = out;
-    draw(L, off, rate, type);
+    draw(isFinite(L) ? L : 0, isFinite(off) ? off : 0, rate, type);
   }
 
   function draw(L, off, rate, type) {

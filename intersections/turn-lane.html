@@ -65,6 +65,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-intersections.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -76,34 +77,91 @@
     var cls = U.str("cls"), V = U.num("V"), gr = U.num("gr") || 0, free = U.str("free") === "yes", restr = U.str("restr") === "yes";
     var dual = U.str("dual") === "dual", curv = U.str("curv") === "yes", ctrl = U.str("ctrl"), vol = U.num("vol"), cyc = U.num("cyc"), tr = U.num("tr") || 0, tl = U.num("tl"), vc = U.num("vc"), ls75 = U.num("ls75");
     var T = IDM.int.taper, out = "", rows = [];
+    var W = IDMSteps.start(), E = IDMSteps.E;
     var LT = dual ? T.dualUrban : T.single;
     rows.push(["Taper, LT", LT + " ft" + (curv ? " (min. " + T.minCurvilinear + " ft on a curve)" : ""), dual ? "150 ft for dual turn lanes, urban street" : "100-ft straight-line taper"]);
+    W.section("Taper");
+    W.lookup({ title: "Taper length", ref: "46-4.02(02) item 1", html: E.t(dual ? "Dual turn lanes, urban street" : "Single turn lane, straight-line taper"), result: E.row("L_T", "=", E.out(LT, 0, "ft")),
+      note: curv ? "Curvilinear approach: the taper may be designed with a constant rate of divergence, at least " + T.minCurvilinear + " ft." : "" });
     var dec = C.decelLength(V, gr), LD = 0, ldNote = "";
     if (!free) { LD = 0; ldNote = "Not a free-flowing leg: LD not considered (Figure 46-4H note 2)"; }
     else if (restr && cls !== "ra") { LD = 0; ldNote = "Restricted urban: deceleration within the travel lane (item 2)"; }
     else { LD = dec.length; ldNote = "Figure 46-4J: " + dec.base + " ft × grade factor " + dec.factor.toFixed(2); }
+    W.section("Deceleration");
+    if (!free) W.lookup({ title: "Deceleration length", ref: "Figure 46-4H note 2", html: E.t("Stop-controlled approach (not a free-flowing leg)"), result: E.row("L_D", "=", E.out(0, 0, "ft")) });
+    else if (restr && cls !== "ra") W.lookup({ title: "Deceleration length", ref: "46-4.02(02) item 2", html: E.t("Restricted urban: decelerate in the through lane"), result: E.row("L_D", "=", E.out(0, 0, "ft")) });
+    else {
+      // grade band used by C.decelLength (same table and test)
+      var dd = IDM.int.decel, ga = Math.abs(gr), gt = gr < 0 ? dd.downgrade : dd.upgrade, band = null;
+      for (var bi = 0; bi < gt.length; bi++) {
+        if (ga >= gt[bi][0] && (ga < gt[bi][1] || (bi === gt.length - 1 && ga <= gt[bi][1]))) { band = gt[bi]; break; }
+      }
+      var beyond = !band && ga > gt[gt.length - 1][1];
+      if (beyond) band = gt[gt.length - 1];
+      W.lookup({ title: "Deceleration distance (level grade)", ref: "Figure 46-4J", html: E.row("V", "=", E.inp(V, "V"), E.unit("mph")), result: E.row("L_D,table", "=", E.val(dec.base), E.unit("ft")) });
+      W.lookup({ title: "Grade adjustment factor", ref: "Figure 46-4J",
+        html: E.row("G", "=", E.inp(gr, "gr"), E.unit("%"), E.t(gr < 0 ? "(downgrade)" : gr > 0 ? "(upgrade)" : ""), band ? [",", E.t((gr < 0 ? "downgrade " : gr > 0 ? "upgrade " : "") + band[0] + "% to " + band[1] + "% row")] : ""),
+        result: E.row("f_G", "=", E.val(dec.factor, 2)),
+        note: beyond ? "The grade is steeper than the 6% end of Figure 46-4J, so the 5–6% factor is used." : band ? "Factors are read from the grade band; they are not interpolated." : "No Figure 46-4J band covers a grade of " + U.fmt(ga, 1) + "% (table ends at 6%), so the calculation uses f<sub>G</sub> = " + dec.factor.toFixed(2) + "." });
+      W.eq({ title: "Deceleration length adjusted for grade", ref: "Figure 46-4J", lhs: "L_D", sym: E.row("L_D,table", "×", "f_G"), sub: E.row(E.val(dec.base), "×", E.val(dec.factor, 2)), result: E.out(LD, undefined, "ft"),
+        then: Math.abs(LD - Math.round(LD)) > 1e-9 ? ["shown to the nearest ft", E.out(LD, 0, "ft")] : undefined });
+    }
     if (restr && cls === "ra") out += U.msg("warn", "Rural facilities should meet Figure 46-4J; the LD = 0 option applies only to restricted urban conditions.");
     if (dec.outOfRange) out += U.msg("warn", "Grade exceeds the 6% range of the Figure 46-4J adjustment factors; the 5–6% factor is used.");
     rows.push(["Deceleration, LD", U.fmt(LD, 0) + " ft", ldNote]);
 
-    var LS, lsNote;
+    var LS, lsNote, SS = IDM.int.storage;
+    W.section("Storage");
     if (ctrl === "sig") {
       var s = C.storageSignal(vol, cyc);
       LS = s.length;
       lsNote = U.fmt(s.factor, 1) + " × " + U.fmt(s.perCycle, 2) + " veh/cycle × 20 ft = " + U.fmt(s.raw, 1) + " ft (min. " + s.min + " ft)";
+      if (isFinite(LS)) {
+        W.eq({ title: "Average arrivals per cycle", ref: "46-4.02(02) item 3", lhs: "n", sym: E.frac(E.row("q", "·", "C"), 3600), sub: E.frac(E.row(E.inp(vol, "vol"), "·", E.inp(cyc, "cyc")), 3600), result: E.out(s.perCycle, undefined, "veh/cycle"),
+          note: "q = turning volume (vph), C = cycle length (s)." });
+        W.lookup({ title: "Storage factor", ref: "46-4.02(02) item 3", html: E.row("C", "=", E.inp(cyc, "cyc"), E.unit("s"), cyc < 120 ? "<" : "≥", 120, E.unit("s")), result: E.row("k", "=", E.val(s.factor, 1)) });
+        W.eq({ title: "Storage for the arrivals", ref: "46-4.02(02) item 3", lhs: "L_S,calc", sym: E.row("k", "·", "n", "·", "L_veh"), sub: E.row(E.val(s.factor, 1), "·", E.val(s.perCycle), "·", E.c(SS.vehLength)), result: E.out(s.raw, 1, "ft"),
+          note: "L<sub>veh</sub> = " + SS.vehLength + " ft per vehicle." });
+        W.eq({ title: "Minimum storage (two passenger cars)", ref: "46-4.02(02) item 3", lhs: "L_S,min", sym: E.row(SS.minCars, "·", "L_veh"), sub: E.row(SS.minCars, "·", E.c(SS.vehLength)), result: E.out(s.min, 0, "ft") });
+        W.eq({ title: "Storage length", ref: "46-4.02(02) item 3", lhs: "L_S", sym: E.fn("max", E.row("L_S,calc", ",", "L_S,min")), sub: E.fn("max", E.row(E.val(s.raw, 1), ",", E.val(s.min))), result: E.out(LS, Math.abs(LS - Math.round(LS)) > 1e-9 ? 1 : 0, "ft"),
+          then: Math.abs(LS - Math.round(LS)) > 1e-9 ? ["shown to the nearest ft", E.out(LS, 0, "ft")] : undefined });
+      }
       if (isFinite(vc) && isFinite(cyc)) {
         var f = C.storageAdjFactor(vc, cyc);
         if (isFinite(f)) {
           var msg = "Figure 46-4K adjustment factor for v/c = " + vc + ", C = " + cyc + " s: " + f.toFixed(2) + (isFinite(ls75) ? " → chart storage " + ls75 + " × " + f.toFixed(2) + " = " + U.fmt(ls75 * f, 0) + " ft." : ". Multiply the storage read from the Figure 46-4K(1) chart by this factor.");
           out += U.msg("info", msg);
-        } else out += U.msg("warn", "v/c or cycle length is outside the Figure 46-4K table (v/c 0.50–0.95, C 60–100 s).");
+          adjSteps(W, E, vc, cyc, f, ls75);
+        } else {
+          out += U.msg("warn", "v/c or cycle length is outside the Figure 46-4K table (v/c 0.50–0.95, C 60–100 s).");
+          W.section("Storage adjustment factor (optional)");
+          W.text("v/c = " + vc + " or C = " + cyc + " s is outside the Figure 46-4K table (v/c 0.50–0.95, C 60–100 s), so no adjustment factor is computed.");
+        }
       }
     } else {
       var u = C.storageUnsignal(vol, tr, tl);
       LS = u.length;
+      if (tr > 10 && !isFinite(tl)) out += U.msg("warn", "Trucks exceed 10%: enter the truck length for storage. Until you do, the one-car-plus-one-truck minimum counts only the car (20 ft).");
       lsNote = U.fmt(u.arrivals, 2) + " veh in 2 min × 20 ft = " + U.fmt(u.raw, 1) + " ft (min. " + u.min + " ft" + (tr > 10 ? ", 1 car + 1 truck" : ", 2 cars") + ")";
       if (u.figure) out += U.msg("info", "Figure 46-4L recommends LS = " + u.figure.text + " ft for a turning DHV of " + vol + " vph.");
+      var lsCalc = LS;
       if (u.figure && u.figure.ls > LS) { LS = u.figure.ls; lsNote += "; Figure 46-4L value governs"; }
+      if (isFinite(LS)) {
+        W.eq({ title: "Vehicles arriving in an average 2-minute period", ref: "46-4.02(02) item 4", lhs: "n", sym: E.frac(E.row("q", "·", SS.unsignalizedPeriodMin), 60), sub: E.frac(E.row(E.inp(vol, "vol"), "·", SS.unsignalizedPeriodMin), 60), result: E.out(u.arrivals, undefined, "veh"),
+          note: "q = turning volume in the design hour (vph)." });
+        W.eq({ title: "Storage for the arrivals", ref: "46-4.02(02) item 4", lhs: "L_S,calc", sym: E.row("n", "·", "L_veh"), sub: E.row(E.val(u.arrivals), "·", E.c(SS.vehLength)), result: E.out(u.raw, 1, "ft") });
+        var tlv = isFinite(tl) ? tl : 0;
+        if (tr > 10) W.eq({ title: "Minimum storage (trucks > 10%: one car and one truck)", ref: "46-4.02(02) item 4", lhs: "L_S,min", sym: E.row("L_veh", "+", "L_truck"), sub: E.row(E.c(SS.vehLength), "+", E.inp(tlv, "tl")), result: E.out(u.min, 0, "ft"),
+          note: "Trucks " + U.fmt(tr, 0) + "% > 10%." });
+        else W.eq({ title: "Minimum storage (two passenger cars)", ref: "46-4.02(02) item 4", lhs: "L_S,min", sym: E.row(SS.minCars, "·", "L_veh"), sub: E.row(SS.minCars, "·", E.c(SS.vehLength)), result: E.out(u.min, 0, "ft"),
+          note: "Trucks " + U.fmt(tr, 0) + "% ≤ 10%, so two passenger cars." });
+        if (u.figure) W.lookup({ title: "Recommended storage", ref: "Figure 46-4L", html: E.row("q", "=", E.inp(vol, "vol"), E.unit("vph")), result: E.row("L_S,fig", "=", E.val(u.figure.ls), E.unit("ft"), E.t("(printed " + u.figure.text + " ft)")) });
+        W.eq({ title: "Storage length", ref: "46-4.02(02) item 4, Figure 46-4L", lhs: "L_S",
+          sym: E.fn("max", u.figure ? E.row("L_S,calc", ",", "L_S,min", ",", "L_S,fig") : E.row("L_S,calc", ",", "L_S,min")),
+          sub: E.fn("max", u.figure ? E.row(E.val(u.raw, 1), ",", E.val(u.min), ",", E.val(u.figure.ls)) : E.row(E.val(u.raw, 1), ",", E.val(u.min))),
+          result: E.out(LS, Math.abs(LS - Math.round(LS)) > 1e-9 ? 1 : 0, "ft"), then: Math.abs(LS - Math.round(LS)) > 1e-9 ? ["shown to the nearest ft", E.out(LS, 0, "ft")] : undefined,
+          note: lsCalc !== LS ? "The Figure 46-4L value governs." : "" });
+      }
     }
     rows.push(["Storage, LS", U.fmt(LS, 0) + " ft", lsNote]);
     var full = LD + LS, total = LT + full, totalMin = LT + LS;
@@ -115,8 +173,63 @@
     var rmin = tr >= 10 ? IDM.int.storage.minRestricted.tenPctTrucks : IDM.int.storage.minRestricted.underTenPctTrucks;
     out += U.msg("info", "Restricted conditions: the full-width lane (excluding taper) may be as short as " + rmin + " ft with " + (tr >= 10 ? "10% or more" : "fewer than 10%") + " trucks (46-4.02(02) item 5).");
     if (ctrl === "sig") out += U.msg("info", "At a signal the turn lane should exceed the storage length of the adjacent through-lane queue.");
+
+    // ---- calculation steps: totals
+    if (!isFinite(LS)) {
+      W.text("Enter the turning volume" + (ctrl === "sig" ? " and cycle length" : "") + " to calculate the storage and the total length.");
+    } else {
+      W.section("Turn-lane length (Figure 46-4H)");
+      W.eq({ title: "Full-width length", lhs: E.t("Full width"), sym: E.row("L_D", "+", "L_S"), sub: E.row(E.val(LD), "+", E.val(LS)), result: E.out(full, 0, "ft") });
+      W.eq({ title: cls === "ra" ? "Functional length (rural arterial)" : "Functional length (desirable)", ref: "Figure 46-4H", gov: true, lhs: "L", sym: E.row("L_T", "+", "L_D", "+", "L_S"), sub: E.row(E.val(LT), "+", E.val(LD), "+", E.val(LS)), result: E.out(total, 0, "ft") });
+      if (cls !== "ra") W.eq({ title: "Functional length (minimum)", ref: "Figure 46-4H", lhs: "L_min", sym: E.row("L_T", "+", "L_S"), sub: E.row(E.val(LT), "+", E.val(LS)), result: E.out(totalMin, 0, "ft") });
+      W.lookup({ title: "Restricted-condition minimum full-width lane (excluding taper)", ref: "46-4.02(02) item 5", html: E.row(E.t("trucks"), "=", E.inp(tr, "tr"), E.unit("%"), tr >= 10 ? "≥" : "<", 10, E.unit("%")), result: E.row(E.out(rmin, 0, "ft")) });
+    }
+    W.end();
     U.$("results").innerHTML = out;
-    draw(LT, LD, LS);
+    draw(LT, LD, isFinite(LS) ? LS : 0);
+  }
+
+  // Steps for the Figure 46-4K adjustment factor: the same bilinear interpolation as
+  // C.storageAdjFactor (v/c within each cycle column, then between the two columns).
+  function adjSteps(W, E, vc, cyc, f, ls75) {
+    var t = IDM.int.storageAdj, vcs = t.rows.map(function (r) { return r[0]; }), ref = "Figure 46-4K";
+    function br(x, xs) { for (var i = 0; i < xs.length - 1; i++) if (x >= xs[i] && x <= xs[i + 1]) return i; return -1; }
+    var iv = br(vc, vcs), jc = br(cyc, t.cycles);
+    var v1 = vcs[iv], v2 = vcs[iv + 1], c1 = t.cycles[jc], c2 = t.cycles[jc + 1];
+    function col(j) { var y1 = t.rows[iv][j + 1], y2 = t.rows[iv + 1][j + 1]; return { y1: y1, y2: y2, v: y1 + (y2 - y1) * (vc - v1) / (v2 - v1) }; }
+    var a = col(jc), b = col(jc + 1);
+    var onV = vc === v1 || vc === v2, onC = cyc === c1 || cyc === c2;
+    var vcIn = E.inp(vc, "vc"), cIn = E.inp(cyc, "cyc");
+    W.section("Storage adjustment factor (optional)");
+    function vcEq(c, k) {
+      if (onV) {
+        W.lookup({ title: "Table factor at C = " + c + " s", ref: ref, html: E.row("v/c", "=", vcIn, ",", "C", "=", E.val(c), E.unit("s")), result: E.row("f_" + c, "=", E.val(k.v, 2)) });
+        return;
+      }
+      W.eq({ title: "Factor at C = " + c + " s (interpolate between v/c = " + v1.toFixed(2) + " and " + v2.toFixed(2) + ")", ref: ref, lhs: "f_" + c,
+        sym: E.row("f_1", "+", E.p(E.row("f_2", "−", "f_1")), "×", E.frac(E.row("v/c", "−", "v/c_1"), E.row("v/c_2", "−", "v/c_1"))),
+        sub: E.row(E.val(k.y1, 2), "+", E.p(E.row(E.val(k.y2, 2), "−", E.val(k.y1, 2))), "×", E.frac(E.row(vcIn, "−", E.val(v1, 2)), E.row(E.val(v2, 2), "−", E.val(v1, 2)))),
+        result: E.out(k.v, 3) });
+    }
+    if (onC) {
+      var c = cyc === c1 ? c1 : c2, k = cyc === c1 ? a : b;
+      if (onV) W.lookup({ title: "Adjustment factor", ref: ref, gov: false, html: E.row("v/c", "=", vcIn, ",", "C", "=", cIn, E.unit("s")), result: E.row("f", "=", E.out(f, 2)) });
+      else {
+        W.eq({ title: "Adjustment factor at C = " + c + " s (interpolate between v/c = " + v1.toFixed(2) + " and " + v2.toFixed(2) + ")", ref: ref, lhs: "f",
+          sym: E.row("f_1", "+", E.p(E.row("f_2", "−", "f_1")), "×", E.frac(E.row("v/c", "−", "v/c_1"), E.row("v/c_2", "−", "v/c_1"))),
+          sub: E.row(E.val(k.y1, 2), "+", E.p(E.row(E.val(k.y2, 2), "−", E.val(k.y1, 2))), "×", E.frac(E.row(vcIn, "−", E.val(v1, 2)), E.row(E.val(v2, 2), "−", E.val(v1, 2)))),
+          result: E.out(k.v, 3), then: ["rounded for display", E.out(f, 2)] });
+      }
+    } else {
+      vcEq(c1, a); vcEq(c2, b);
+      W.eq({ title: "Adjustment factor (interpolate between C = " + c1 + " and " + c2 + " s)", ref: ref, lhs: "f",
+        sym: E.row("f_" + c1, "+", E.p(E.row("f_" + c2, "−", "f_" + c1)), "×", E.frac(E.row("C", "−", c1), E.row(c2, "−", c1))),
+        sub: E.row(E.val(a.v, onV ? 2 : 3), "+", E.p(E.row(E.val(b.v, onV ? 2 : 3), "−", E.val(a.v, onV ? 2 : 3))), "×", E.frac(E.row(cIn, "−", c1), E.row(c2, "−", c1))),
+        result: E.out(f, 3), then: ["rounded for display", E.out(f, 2)] });
+    }
+    if (isFinite(ls75)) W.eq({ title: "Chart storage adjusted", ref: "Figures 46-4K(1), 46-4K", lhs: "L_S", sym: E.row("L_S,75", "×", "f"), sub: E.row(E.inp(ls75, "ls75"), "×", E.val(f, 2)), result: E.out(ls75 * f, 0, "ft"),
+      note: "L<sub>S,75</sub> is read from the chart at C = 75 s, v/c = 0.80. This value is for comparison; the storage above uses the arrivals method." });
+    else W.text("Multiply the storage read from the Figure 46-4K(1) chart (C = 75 s, v/c = 0.80) by f.");
   }
 
   function draw(LT, LD, LS) {

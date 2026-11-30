@@ -83,6 +83,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-cross-section.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -126,17 +127,22 @@
     return { key: k, text: v, num: row.numeric ? row.numeric[k] : null };
   }
 
-  function check(label, prop, num, text, extra) {
+  // info (optional) receives what the check used, for the calculation steps
+  function check(label, prop, num, text, extra, info) {
+    info = info || {};
     if (!isFinite(prop)) return null;
     if (num && num.byLanes) {
       var nl = U.str("nl");
+      info.byLanes = true; info.nl = nl; info.nlUsed = num.byLanes[nl] ? nl : Object.keys(num.byLanes).pop();
       num = num.byLanes[nl] || num.byLanes[Object.keys(num.byLanes).pop()];
       extra = (extra || "") + " · value for " + nl + " lanes per direction";
     }
     if (!num || (num.min === undefined && num.des === undefined)) {
+      info.plain = false;
       return [label, U.fmt(prop, 1) + " ft", "Criterion: " + U.esc(text || "n/a") + " (not a plain width; check manually)", ""];
     }
     var min = num.min !== undefined ? num.min : num.des, des = num.des !== undefined ? num.des : num.min;
+    info.plain = true; info.min = min; info.des = des; info.minPrinted = num.min !== undefined; info.desPrinted = num.des !== undefined;
     var st;
     if (prop + 1e-9 < min) st = '<span class="badge fail">Below minimum</span>';
     else if (prop + 1e-9 < des) st = '<span class="badge warn">Meets min., below desirable</span>';
@@ -146,7 +152,8 @@
 
   function compute() {
     var d = DS[U.str("ds")], f = figs()[Number(U.str("fig")) || 0];
-    if (!d || !f) { U.$("results").innerHTML = U.msg("fail", "Data file for this scope is not loaded."); return; }
+    if (!d || !f) { U.$("results").innerHTML = U.msg("fail", "Data file for this scope is not loaded."); IDMSteps.clear("Data file for this scope is not loaded."); return; }
+    var W = IDMSteps.start(), E = IDMSteps.E;
     var colKey = U.str("col"), spdKey = U.str("spd");
     var colLbl = (f.columns.filter(function (c) { return c.key === colKey; })[0] || {}).label || "";
     var spdLbl = (f.columns.filter(function (c) { return c.key === spdKey; })[0] || {}).label || "";
@@ -156,16 +163,66 @@
     f.rows.forEach(function (r) {
       if (!r.numericByKey) return;
       Object.keys(r.numericByKey).forEach(function (k) {
-        if (!byKey[k]) byKey[k] = { element: r.element, key: k, values: r.values, numeric: r.numericByKey[k], section: r.section, controlling: r.controlling, table: r.table };
+        if (!byKey[k]) byKey[k] = { element: r.element, key: k, values: r.values, numeric: r.numericByKey[k], section: r.section, controlling: r.controlling, table: r.table, notes: r.notes };
       });
     });
     var out = "<p class='fn'><b>IDM Figure " + U.esc(f.id) + "</b>, " + U.esc(f.printedTitle || f.title) + (f.revision ? " (" + U.esc(f.revision) + ")" : "") + "<br>Column: " + U.esc(colLbl) + (spdLbl ? "<br>Alignment: " + U.esc(spdLbl) : "") + "</p>";
     var rows = [];
+    // ---- calculation steps: figure and columns
+    var dsSel = U.$("ds"), figSel = U.$("fig");
+    W.section("IDM figure and column");
+    W.lookup({ title: "Figure for the project scope and facility", ref: "Figure " + U.esc(f.id),
+      html: E.row(E.inp(dsSel.options[dsSel.selectedIndex] ? dsSel.options[dsSel.selectedIndex].text : "", "ds"), ",", E.inp(f.facility || f.title || "", "fig")),
+      result: E.t("Figure " + f.id + ", " + (f.printedTitle || f.title)) });
+    W.lookup({ title: "Design column", ref: "Figure " + U.esc(f.id), html: E.row(E.t("column"), E.inp(colLbl, "col")), result: E.t("values read from this column") });
+    if (spdLbl) W.lookup({ title: "Alignment column (alignment-element rows)", ref: "Figure " + U.esc(f.id), html: E.row(E.t("column"), E.inp(spdLbl, "spd")), result: E.t("values read from this column") });
+    var checked = {};
+    function fnNotes(r) {
+      var fn = f.footnotes || {}, seen = {}, parts = [];
+      (r.notes || []).forEach(function (k) {
+        var key = fn[k] !== undefined ? k : String(k).replace(/[a-z]$/i, "");
+        if (fn[key] === undefined || seen[key]) return;
+        seen[key] = true;
+        parts.push("<b>Footnote (" + U.esc(key) + "):</b> " + U.esc(fn[key]));
+      });
+      return parts.length ? parts.join("<br>") + "<br><i>Footnotes are not applied automatically; check whether one adjusts the value for your project.</i>" : "";
+    }
     function addCheck(key, label, propId) {
       var r = byKey[key]; if (!r) return;
       var c = cellFor(r, f, colKey, spdKey); if (!c) return;
-      var res = check(label, U.num(propId), c.num, c.text, r.controlling ? " · controlling criterion" : "");
-      if (res) rows.push(res);
+      var prop = U.num(propId), info = {};
+      var res = check(label, prop, c.num, c.text, r.controlling ? " · controlling criterion" : "", info);
+      if (!res) return;
+      rows.push(res);
+      checked[key] = true;
+      // ---- calculation steps: this width
+      var isAl = tableOf(r) === "alignment";
+      W.section(label + (r.controlling ? " (controlling criterion)" : ""));
+      W.lookup({ title: "Criterion read from the figure", ref: "Figure " + U.esc(f.id) + (r.section ? ", Section " + U.esc(r.section) : ""),
+        html: E.row(E.t("row: " + r.element + ";"), E.t("column:"), E.inp(isAl ? spdLbl : colLbl, isAl ? "spd" : "col")),
+        result: E.t("“" + (c.text === undefined ? "n/a" : c.text) + "”"),
+        note: fnNotes(r) });
+      if (info.byLanes) {
+        W.lookup({ title: "Value for the number of through lanes", ref: "Figure " + U.esc(f.id),
+          html: E.row(E.t("through lanes per direction"), "=", E.inp(Number(info.nl), "nl")),
+          result: info.plain ? E.row(E.t("printed for " + info.nlUsed + " lanes:"), E.t("min."), E.val(info.min), E.unit("ft"), ",", E.t("des."), E.val(info.des), E.unit("ft")) : E.t("not a plain width"),
+          note: info.nlUsed !== info.nl ? "No value is printed for " + U.esc(info.nl) + " lanes; the last printed value (" + U.esc(info.nlUsed) + " lanes) is used." : "" });
+      }
+      if (!info.plain) {
+        W.text("The cell is not a plain width, so " + U.esc(label.toLowerCase()) + " " + U.fmt(prop, 1) + " ft is not checked; check it manually against the printed criterion.");
+        return;
+      }
+      if (!info.byLanes) W.lookup({ title: "Minimum and desirable widths in the cell", html: E.t("parsed from the printed value"),
+        result: info.min === info.des ? E.row(E.t("single value:"), E.t("min. = des. ="), E.val(info.min), E.unit("ft")) : E.row(E.t("min."), E.val(info.min), E.unit("ft"), ",", E.t("des."), E.val(info.des), E.unit("ft")),
+        note: !info.minPrinted ? "No minimum is printed, so the desirable value is used as the minimum." : !info.desPrinted ? "No desirable value is printed, so the minimum is used as the desirable value." : "" });
+      var okMin = !(prop + 1e-9 < info.min), okDes = !(prop + 1e-9 < info.des);
+      W.check({ title: "Proposed width vs. minimum", ref: "Figure " + U.esc(f.id),
+        lhs: E.row(E.t("proposed"), E.inp(prop, propId), E.unit("ft")), op: "≥", rhs: E.row(E.t("min."), E.val(info.min), E.unit("ft")),
+        ok: okMin, yes: "Meets minimum", no: "Below minimum",
+        note: !okMin && r.controlling ? "Controlling criterion: a value below the minimum requires a design exception (Section 40-8.0)." : "" });
+      if (info.des > info.min) W.check({ title: "Proposed width vs. desirable", ref: "Figure " + U.esc(f.id),
+        lhs: E.row(E.t("proposed"), E.inp(prop, propId), E.unit("ft")), op: "≥", rhs: E.row(E.t("des."), E.val(info.des), E.unit("ft")),
+        ok: okDes, yes: "Meets desirable", no: "Below desirable" });
     }
     addCheck("laneWidth", "Travel lane", "pl");
     addCheck("shoulderRightPaved", "Right shoulder, paved", "prp");
@@ -177,14 +234,28 @@
     else out += U.msg("info", "This figure has no plain-width lane or shoulder rows to check; see the criteria table below.");
     var fails = rows.filter(function (r) { return /Below minimum/.test(r[1]); }).length;
     if (rows.length) out += fails ? U.msg("fail", fails + " proposed width(s) are below the IDM minimum. Controlling criteria below the minimum require a design exception (Section 40-8.0).") : U.msg("pass", "Checked widths meet the IDM minimum for this column.");
+    if (!rows.length) W.text("No proposed width could be checked: either the inputs are blank or this figure has no plain-width lane or shoulder rows.");
+    else W.text(fails ? "<b>" + fails + "</b> proposed width(s) below the IDM minimum." : "All checked widths meet the IDM minimum for this column.");
     // lane and shoulder summary
-    var sum = [];
+    var sum = [], sumSteps = [];
     ["laneWidth", "shoulderRightPaved", "shoulderRightUsable", "shoulderLeftPaved", "shoulderLeftUsable", "travelLaneCrossSlope", "shoulderCrossSlope", "auxLaneWidth", "curbOffset", "parkingLaneWidth"].forEach(function (k) {
       var r = byKey[k]; if (!r) return; var c = cellFor(r, f, colKey, spdKey); if (!c || c.text === undefined) return;
       sum.push([U.esc(r.element) + (r.controlling ? ' <span class="ctrl">*</span>' : ""), U.esc(c.text), r.section ? "Section " + U.esc(r.section) : ""]);
+      if (!checked[k]) sumSteps.push([r, c]);
     });
     if (sum.length) out += "<h3 style='margin-top:14px'>Width and slope criteria for this column</h3>" + U.kv(sum);
+    // ---- calculation steps: other criteria listed in Results (read only, not checked)
+    if (sumSteps.length) {
+      W.section("Other width and slope criteria for this column");
+      sumSteps.forEach(function (x) {
+        var r = x[0], c = x[1], isAl = tableOf(r) === "alignment";
+        W.lookup({ title: U.esc(r.element), ref: "Figure " + U.esc(f.id) + (r.section ? ", Section " + U.esc(r.section) : ""),
+          html: E.row(E.t("column:"), E.inp(isAl ? spdLbl : colLbl, isAl ? "spd" : "col")), result: E.t("“" + c.text + "”"),
+          note: "Read only; no proposed value is checked against this row." });
+      });
+    }
     U.$("results").innerHTML = out;
+    W.end();
 
     // full criteria table
     U.$("critTitle").textContent = "All criteria, Figure " + f.id;

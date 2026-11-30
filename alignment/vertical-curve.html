@@ -85,6 +85,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-alignment.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -96,7 +97,11 @@
     var g1 = U.num("g1"), g2 = U.num("g2"), pvi = C.parseStation(U.str("pvi")), pvie = U.num("pvie"), Lin = U.num("L");
     var V = U.num("V"), crit = U.str("crit"), curb = U.str("curb") === "yes", inc = U.num("inc");
     var A = g2 - g1, type = A < 0 ? "crest" : "sag", Aabs = Math.abs(A), out = "";
-    if (!isFinite(g1) || !isFinite(g2) || A === 0) { U.$("results").innerHTML = U.msg("warn", "Enter two different grades."); return; }
+    var W = IDMSteps.start(), E = IDMSteps.E;
+    if (!isFinite(g1) || !isFinite(g2) || A === 0) {
+      U.$("results").innerHTML = U.msg("warn", "Enter two different grades.");
+      U.$("stations").innerHTML = ""; U.svg("dia", 10, 10); W.clear("Enter two different grades."); return;
+    }
 
     // required K
     var K = null, S = null, kSrc = "", sSrc = "";
@@ -192,6 +197,151 @@
       U.svg("dia", 10, 10);
     }
     U.$("results").innerHTML = out;
+
+    // ================================================ calculation steps
+    var g1In = E.inp(g1, "g1"), g2In = E.inp(g2, "g2"), Vin = E.inp(V, "V"), DEGP = E.unit("%");
+    var Aa = E.val(Aabs, 3);
+    W.section("Algebraic difference and K");
+    W.eq({ title: "Algebraic difference in grades", ref: "Figure 44-3F", lhs: "A", sym: E.row("G_2", "−", "G_1"),
+      sub: E.row(g2In, "−", g1In), result: E.out(A, 3, "%"),
+      then: [A < 0 ? "A &lt; 0, so this is a crest curve" : "A &gt; 0, so this is a sag curve"] });
+    var critTxt = { min: "SSD, minimum K", des: "SSD, desirable K" }[crit] || "DSD maneuver " + crit;
+    var kFig = crit === "min" || crit === "des" ? (type === "crest" ? "Figure 44-3A" : "Figure 44-3C") : (type === "crest" ? "Figure 44-3B" : "Figure 44-3D");
+    W.lookup({ title: "Design sight distance and required K", ref: kFig, gov: K !== null,
+      html: E.row("V", "=", Vin, E.unit("mph"), ",", E.t(type + ", " + critTxt)),
+      result: K !== null ? E.row("S", "=", E.val(S, 0), E.unit("ft"), ",", "K", "=", E.out(K, undefined)) : E.t("not tabulated"),
+      note: K === null ? "No K value is tabulated for " + V + " mph with this criterion." :
+        (type === "crest" && crit === "des" ? "The desirable K uses the SSD of the next higher speed (V + 5 mph)." :
+         type === "sag" && crit === "des" ? "Figure 44-3C gives a single K for sag curves; the desirable option applies to crest curves only." :
+         crit !== "min" && crit !== "des" ? "K is reported as printed in the figure." : "S is the design SSD from Figure 42-1A.") });
+    if (K !== null) W.eq({ title: "Length from K", ref: "Eq. 44-3.2", lhs: "L", sym: E.row("K", "·", E.abs("A")), sub: E.row(E.val(K), "×", Aa), result: E.out(Lk, 1, "ft") });
+    var minF = type === "crest" ? IDM.vert.minLength.crest : IDM.vert.minLength.sag;
+    W.eq({ title: "Minimum length (" + (type === "crest" ? "3V" : "3.2V") + ")", ref: type === "crest" ? "44-3.01(01) item 3" : "44-3.02(01) item 3",
+      lhs: "L_min", sym: E.row(minF, "V"), sub: E.row(minF, "×", Vin), result: E.out(minLen, 0, "ft") });
+    W.eq({ title: "Governing minimum length", gov: true, lhs: "L_gov", sym: E.fn("max", E.row("K", "·", E.abs("A"), ",", "L_min")),
+      sub: E.fn("max", E.row(isFinite(Lk) ? E.val(Lk, 1) : E.c(0), ",", E.val(minLen, 0))), result: E.out(Lgov, 1, "ft") });
+    if (isFinite(Lin) && Lin > 0) W.lookup({ title: "Curve length used", html: E.t("Your proposed length"), result: E.row("L", "=", E.inp(L, "L"), E.unit("ft")) });
+    else W.eq({ title: "Curve length used (no length entered: governing minimum rounded up to 10 ft)", lhs: "L", sub: E.row(E.val(Lgov, 1), E.t("rounded up to 10 ft")), result: E.out(L, 0, "ft") });
+    W.eq({ title: "K provided", ref: "Eq. 44-3.2", lhs: "K", sym: E.frac("L", E.abs("A")), sub: E.frac(E.val(L), Aa), result: E.out(Kp, 1) });
+
+    if (S !== null) {
+      var Sv = E.val(S, 0);
+      W.section("Length from the sight-distance equations");
+      var L1, L2, sL, gL;
+      if (type === "crest") {
+        L1 = Aabs * S * S / 2158; L2 = 2 * S - 2158 / Aabs;
+        W.eq({ title: "Case S &lt; L", ref: "Eq. 44-3.1", lhs: "L", sym: E.frac(E.row(E.abs("A"), "S^2"), 2158), sub: E.frac(E.row(Aa, "×", E.pow(Sv, 2)), 2158), result: E.out(L1, 1, "ft"),
+          note: "Eye 3.5 ft, object 2 ft: 2158 = 200(√3.5 + √2)²." });
+        W.eq({ title: "Case S ≥ L", ref: "Eq. 44-3.3", lhs: "L", sym: E.row(2, "S", "−", E.frac(2158, E.abs("A"))), sub: E.row(2, "×", Sv, "−", E.frac(2158, Aa)), result: E.out(L2, 1, "ft"),
+          then: L2 < 0 ? ["negative, taken as 0", E.out(0, 1, "ft")] : undefined });
+      } else {
+        var den = 400 + 3.5 * S;
+        L1 = Aabs * S * S / den; L2 = 2 * S - den / Aabs;
+        W.eq({ title: "Case S &lt; L", ref: "Eq. 44-3.4", lhs: "L", sym: E.frac(E.row(E.abs("A"), "S^2"), E.row(400, "+", 3.5, "S")),
+          sub: E.frac(E.row(Aa, "×", E.pow(Sv, 2)), E.row(400, "+", 3.5, "×", Sv)), result: E.out(L1, 1, "ft"),
+          note: "The IDM text prints 400 + 5.3S; the Figure 44-3C K values are computed with 400 + 3.5S, which is used here (headlight 2 ft, 1° upward divergence)." });
+        W.eq({ title: "Case S ≥ L", ref: "Eq. 44-3.5", lhs: "L", sym: E.row(2, "S", "−", E.frac(E.row(400, "+", 3.5, "S"), E.abs("A"))),
+          sub: E.row(2, "×", Sv, "−", E.frac(E.row(400, "+", 3.5, "×", Sv), Aa)), result: E.out(L2, 1, "ft"),
+          then: L2 < 0 ? ["negative, taken as 0", E.out(0, 1, "ft")] : undefined });
+      }
+      W.check({ title: "Which case governs", ref: "Eq. " + eqL.eq.split(" ")[0], lhs: E.row("L", E.t("(S < L case)"), "=", E.val(L1, 1)), op: L1 > S ? ">" : "≤", rhs: E.row("S", "=", Sv), ok: null,
+        note: (L1 > S ? "The S &lt; L assumption holds, so Eq. " + eqL.eq.split(" ")[0] + " governs" : "The S &lt; L assumption fails, so the S ≥ L case (Eq. " + eqL.eq.split(" ")[0] + ") governs") + ": L = " + U.fmt(eqL.L, 1) + " ft. This assumes no other curves or breaks within the sight line." });
+
+      W.section("Sight distance provided by L = " + U.fmt(L, 0) + " ft");
+      if (type === "crest") {
+        var S1c = Math.sqrt(2158 * L / Aabs);
+        W.eq({ title: "Case S &lt; L (Eq. 44-3.1 solved for S)", ref: "Eq. 44-3.1", lhs: "S", sym: E.sqrt(E.frac(E.row(2158, "L"), E.abs("A"))), sub: E.sqrt(E.frac(E.row(2158, "×", E.val(L)), Aa)), result: E.out(S1c, 1, "ft"),
+          then: [S1c < L ? "S &lt; L, so this case applies" : "S ≥ L, so this case does not apply"] });
+        if (!(S1c < L)) W.eq({ title: "Case S ≥ L (Eq. 44-3.3 solved for S)", ref: "Eq. 44-3.3", lhs: "S", sym: E.frac(E.row("L", "+", E.frac(2158, E.abs("A"))), 2), sub: E.frac(E.row(E.val(L), "+", E.frac(2158, Aa)), 2), result: E.out(Sprov, 1, "ft") });
+      } else {
+        var S1s = (3.5 * L + Math.sqrt(12.25 * L * L + 1600 * Aabs * L)) / (2 * Aabs);
+        W.eq({ title: "Case S &lt; L (Eq. 44-3.4 solved for S)", ref: "Eq. 44-3.4", lhs: "S",
+          sym: E.frac(E.row(3.5, "L", "+", E.sqrt(E.row(12.25, "L^2", "+", 1600, E.abs("A"), "L"))), E.row(2, E.abs("A"))),
+          sub: E.frac(E.row(3.5, "×", E.val(L), "+", E.sqrt(E.row(12.25, "×", E.pow(E.val(L), 2), "+", 1600, "×", Aa, "×", E.val(L)))), E.row(2, "×", Aa)),
+          result: E.out(S1s, 1, "ft"), then: [S1s < L ? "S &lt; L, so this case applies" : "S ≥ L, so this case does not apply"] });
+        if (!(S1s < L)) {
+          if (2 * Aabs - 3.5 <= 0) W.text("Case S ≥ L (Eq. 44-3.5 solved for S): 2|A| − 3.5 ≤ 0, so there is no finite solution and the sight distance is unlimited.");
+          else W.eq({ title: "Case S ≥ L (Eq. 44-3.5 solved for S)", ref: "Eq. 44-3.5", lhs: "S", sym: E.frac(E.row(E.abs("A"), "L", "+", 400), E.row(2, E.abs("A"), "−", 3.5)),
+            sub: E.frac(E.row(Aa, "×", E.val(L), "+", 400), E.row(2, "×", Aa, "−", 3.5)), result: E.out(Sprov, 1, "ft") });
+        }
+      }
+    }
+
+    if (K !== null) {
+      W.section("Checks");
+      var okK2 = Kp >= K - 1e-9;
+      W.check({ title: "K provided vs required", ref: kFig, lhs: E.row("K", "=", E.val(Kp, 1)), op: okK2 ? "≥" : "<", rhs: E.row("K", "=", E.val(K)), ok: okK2, yes: "K met", no: "K not met" });
+      if (!okK2 && S !== null) W.check({ title: "Sight distance provided vs required", ref: type === "crest" ? "44-3.01(01)" : "44-3.02(01)", lhs: E.row("S", "=", isFinite(Sprov) ? E.val(Sprov, 0) : E.t("unlimited")), op: Sprov >= S ? "≥" : "<", rhs: E.row("S", "=", E.val(S, 0)),
+        ok: Sprov >= S, yes: "Still met", no: "Not met", note: Sprov >= S ? "K is then a Level Three design-exception item instead of Level One; verify graphically." : "SSD is a Level One design-exception criterion (Section 40-8.02)." });
+      W.check({ title: "Minimum length", ref: type === "crest" ? "44-3.01(01) item 3" : "44-3.02(01) item 3", lhs: E.row("L", "=", E.val(L)), op: L >= minLen - 1e-9 ? "≥" : "<", rhs: E.row("L_min", "=", E.val(minLen, 0)),
+        ok: L >= minLen - 1e-9, yes: "OK", no: "Below minimum" });
+    } else W.section("Checks");
+    W.check({ title: "Drainage", ref: type === "crest" ? "44-3.01(03)" : "44-3.02(03)", lhs: E.row("K", "=", E.val(Kp, 1)), op: Kp <= kmax ? "≤" : ">", rhs: E.row(E.val(kmax), E.t(curb ? "(curbed or barrier)" : "(uncurbed)")),
+      ok: Kp <= kmax, yes: "OK", no: "Check drainage",
+      note: curb ? "K ≤ 167 gives at least 0.3% grade about 50 ft from the " + (type === "crest" ? "high" : "low") + " point." : "K ≤ 300 gives 0.15% grade 50 ft from the " + (type === "crest" ? "high" : "low") + " point." });
+
+    if (vc) geometrySteps(W, E, vc, g1In, g2In, inc);
+    else W.section("Curve geometry").text("Enter the PVI station and elevation to compute stations and elevations.");
+    if (vc && isFinite(psta) && isFinite(pel)) {
+      var Dabs = Math.abs(D), Dv = E.val(Dabs, 2), Zv = E.val(Z, 3);
+      var pIn = E.inp(U.str("psta"), "psta"), pviIn = E.inp(U.str("pvi"), "pvi"), pvieIn = E.inp(pvie, "pvie");
+      W.section("Curve through a fixed point (Figure 44-3 I)");
+      W.eq({ title: "Distance from P to the PVI", lhs: "D", sym: E.abs(E.row("PVI", "−", "P")), sub: E.abs(E.row(pviIn, "−", pIn)), result: E.out(Dabs, 2, "ft"),
+        note: D > 0 ? "P is before the PVI (on the G<sub>1</sub> side)." : "P is beyond the PVI: the same equation is used with the grades mirrored (G<sub>1</sub>′ = −G<sub>2</sub>, G<sub>2</sub>′ = −G<sub>1</sub>), which leaves A unchanged." });
+      if (D > 0) W.eq({ title: "Tangent elevation at P", lhs: E.t("Tangent elev."), sym: E.row(E.t("PVI elev."), "−", E.frac(E.row("G_1", "D"), 100)), sub: E.row(pvieIn, "−", E.frac(E.row(g1In, "×", Dv), 100)), result: E.out(tanElev, 3, "ft") });
+      else W.eq({ title: "Tangent elevation at P", lhs: E.t("Tangent elev."), sym: E.row(E.t("PVI elev."), "+", E.frac(E.row("G_2", "D"), 100)), sub: E.row(pvieIn, "+", E.frac(E.row(g2In, "×", Dv), 100)), result: E.out(tanElev, 3, "ft") });
+      W.eq({ title: "Vertical offset needed at P", lhs: "Z", sym: E.row(E.t("required elev."), "−", E.t("tangent elev.")), sub: E.row(E.inp(pel, "pel"), "−", E.val(tanElev, 3)), result: E.out(Z, 3, "ft") });
+      var disc = 160000 * Z * Z + 1600 * A * Dabs * Z;
+      if (sols.length) {
+        W.eq({ title: D > 0 ? "Distance from the PVC to P" : "Distance from the PVT to P (mirrored)", ref: "Figure 44-3 I", lhs: "X",
+          sym: E.frac(E.row(400, "Z", "±", E.sqrt(E.row(160000, "Z^2", "+", 1600, "A", "D", "Z"))), E.row(2, "A")),
+          sub: E.frac(E.row(400, "×", Zv, "±", E.sqrt(E.row(160000, "×", E.pow(Zv, 2), "+", 1600, "×", E.val(A, 3), "×", Dv, "×", Zv))), E.row(2, "×", E.val(A, 3))),
+          result: E.out(sols[0].X, 2, "ft"), then: sols[1] ? ["or", E.out(sols[1].X, 2, "ft")] : undefined,
+          note: "From Z = A X² / [200 · 2(X + D)], with L = 2(X + D). Only positive roots are kept." });
+        W.eq({ title: "Curve length through P", ref: "Figure 44-3 I", lhs: "L", sym: E.row(2, E.p(E.row("X", "+", "D"))), sub: E.row(2, "×", E.p(E.row(E.val(sols[0].X, 2), "+", Dv))), result: E.out(sols[0].L, 2, "ft"),
+          then: sols[1] ? ["or", E.row(2, "×", E.p(E.row(E.val(sols[1].X, 2), "+", Dv)), "=", E.out(sols[1].L, 2, "ft"))] : undefined });
+        var bestL = Math.max.apply(null, sols.map(function (s) { return s.L; }));
+        if (K !== null) W.check({ title: "K of the curve through P", lhs: E.row("K", "=", E.frac(E.val(bestL, 2), Aa), "=", E.val(bestL / Aabs, 1)), op: bestL / Aabs >= K ? "≥" : "<", rhs: E.row("K", "=", E.val(K)),
+          ok: bestL / Aabs >= K, yes: "Meets K", no: "Below K" });
+      } else {
+        W.text("No positive root: " + (disc < 0 ? "160000Z² + 1600ADZ = " + U.fmt(disc, 0) + " &lt; 0." : "both roots are negative.") + " No symmetrical curve with these grades passes through P (Z must have the same sign as A).");
+      }
+    }
+    W.end();
+  }
+
+  // steps: PVC/PVT, M, high/low point, one station-table row
+  function geometrySteps(W, E, vc, g1In, g2In, inc) {
+    var L = vc.L, Lh = L / 2, Lv = E.val(L), Av = E.val(vc.A, 3);
+    var pviIn = E.inp(U.str("pvi"), "pvi"), pvieIn = E.inp(vc.pviElev, "pvie");
+    W.section("Curve geometry (Figure 44-3F)");
+    W.eq({ title: "PVC station", lhs: "PVC", sym: E.row("PVI", "−", E.frac("L", 2)), sub: E.row(pviIn, "−", E.frac(Lv, 2)), result: E.out(C.formatStation(vc.pvcSta)) });
+    W.eq({ title: "PVT station", lhs: "PVT", sym: E.row("PVI", "+", E.frac("L", 2)), sub: E.row(pviIn, "+", E.frac(Lv, 2)), result: E.out(C.formatStation(vc.pvtSta)) });
+    W.eq({ title: "PVC elevation", ref: "Figure 44-3F", lhs: E.t("PVC elev."), sym: E.row(E.t("PVI elev."), "−", E.frac(E.row("G_1", "L"), 200)), sub: E.row(pvieIn, "−", E.frac(E.row(g1In, "×", Lv), 200)), result: E.out(vc.pvcElev, 3, "ft") });
+    W.eq({ title: "PVT elevation", ref: "Figure 44-3F", lhs: E.t("PVT elev."), sym: E.row(E.t("PVI elev."), "+", E.frac(E.row("G_2", "L"), 200)), sub: E.row(pvieIn, "+", E.frac(E.row(g2In, "×", Lv), 200)), result: E.out(vc.pvtElev, 3, "ft") });
+    W.eq({ title: "External (offset at the PVI)", ref: "Figure 44-3F", lhs: "M", sym: E.frac(E.row("A", "L"), 800), sub: E.frac(E.row(Av, "×", Lv), 800), result: E.out(vc.M, 3, "ft") });
+    W.eq({ title: "Curve elevation at the PVI", ref: "Figure 44-3F", lhs: E.t("Curve elev."), sym: E.row(E.t("PVI elev."), "+", "M"), sub: E.row(pvieIn, "+", E.val(vc.M, 3)), result: E.out(vc.elevAt(Lh), 3, "ft") });
+    var xT = -vc.g1 * L / vc.A, word = vc.type === "crest" ? "High" : "Low";
+    W.eq({ title: word + " point distance from the PVC", ref: "Figure 44-3F", lhs: "x_T", sym: E.frac(E.row("−", "G_1", "L"), "A"), sub: E.frac(E.row("−", g1In, "×", Lv), Av), result: E.out(xT, 2, "ft"),
+      then: [vc.turnX !== null ? "0 &lt; x<sub>T</sub> &lt; L, so the " + word.toLowerCase() + " point is on the curve" : "outside 0 to L (both grades have the same sign): no " + word.toLowerCase() + " point within the curve; the curve ends are the extreme points"] });
+    if (vc.turnX !== null) {
+      W.eq({ title: word + " point station", lhs: E.t("Station"), sym: E.row("PVC", "+", "x_T"), sub: E.row(E.val(C.formatStation(vc.pvcSta)), "+", E.val(xT, 2)), result: E.out(C.formatStation(vc.turnSta)) });
+      W.eq({ title: word + " point elevation", ref: "Figure 44-3F", lhs: E.t("Elev."), sym: E.row(E.t("PVC elev."), "+", E.frac(E.row("G_1", "x_T"), 100), "+", E.frac(E.row("A", "x_T^2"), E.row(200, "L"))),
+        sub: E.row(E.val(vc.pvcElev, 3), "+", E.frac(E.row(g1In, "×", E.val(xT, 2)), 100), "+", E.frac(E.row(Av, "×", E.pow(E.val(xT, 2), 2)), E.row(200, "×", Lv))), result: E.out(vc.turnElev, 3, "ft") });
+    }
+    // one representative row of the station table: first even station after the PVC on the G1 side, else the PVI
+    var step = inc > 0 ? inc : 50;
+    var s = Math.ceil((vc.pvcSta + 1e-6) / step) * step;
+    if (!(s < vc.pvtSta - 1e-6 && s - vc.pvcSta <= Lh + 1e-9)) s = vc.pviSta;
+    var x = s - vc.pvcSta, tan = vc.pvcElev + vc.g1 * x / 100, y = vc.A * x * x / (200 * L), elev = vc.elevAt(x), grade = vc.g1 + vc.A * x / L;
+    var xv = E.val(x, 2);
+    W.section("Elevations along the curve (one row: Sta. " + C.formatStation(s) + ")");
+    W.eq({ title: "Distance from the PVC", lhs: "x", sym: E.row(E.t("Station"), "−", "PVC"), sub: E.row(E.val(C.formatStation(s)), "−", E.val(C.formatStation(vc.pvcSta))), result: E.out(x, 2, "ft") });
+    W.eq({ title: "Tangent elevation", lhs: E.t("Tangent elev."), sym: E.row(E.t("PVC elev."), "+", E.frac(E.row("G_1", "x"), 100)), sub: E.row(E.val(vc.pvcElev, 3), "+", E.frac(E.row(g1In, "×", xv), 100)), result: E.out(tan, 3, "ft") });
+    W.eq({ title: "Tangent offset", ref: "Figure 44-3F", lhs: "y", sym: E.frac(E.row("A", "x^2"), E.row(200, "L")), sub: E.frac(E.row(Av, "×", E.pow(xv, 2)), E.row(200, "×", Lv)), result: E.out(y, 3, "ft") });
+    W.eq({ title: "Curve elevation", lhs: E.t("Curve elev."), sym: E.row(E.t("Tangent elev."), "+", "y"), sub: E.row(E.val(tan, 3), "+", E.val(y, 3)), result: E.out(elev, 3, "ft") });
+    W.eq({ title: "Grade on the curve", lhs: "G_x", sym: E.row("G_1", "+", E.frac(E.row("A", "x"), "L")), sub: E.row(g1In, "+", E.frac(E.row(Av, "×", xv), Lv)), result: E.out(grade, 3, "%"),
+      note: "Every row of the station table uses these formulas. Past the PVI the table measures the tangent elevation and offset from the G<sub>2</sub> tangent: y = A(L − x)² / (200L)." });
   }
 
   function stationTable(vc, inc) {

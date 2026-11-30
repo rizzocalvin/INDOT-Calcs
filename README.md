@@ -30,6 +30,8 @@ Each calculator page has:
 - an inline SVG diagram that redraws as inputs change;
 - a verification note and the revision of each IDM chapter used.
 
+A **Calculation steps** card under the results shows every equation, first in symbols and then with the current numbers substituted, updating as you type. Values you entered are orange (click one to jump to its input); earlier results and table values are blue; each step cites its IDM equation, figure or section. The card prints with the page, so it can go in the design file.
+
 Every input has an **i** button that opens a short explanation with a sketch of where the value comes from. The **Input Guide** (`guide.html`) lists every input with its IDM reference, typical values and common mistakes.
 
 Inputs are saved in the URL hash, so a calculation can be bookmarked or shared. Pages print cleanly, and work on phones and in light or dark themes.
@@ -62,6 +64,7 @@ index.html                 home page
 css/style.css              shared styles (light/dark, mobile, print)
 js/common.js               page chrome, navigation, input binding, SVG helpers
 js/calcs.js                pure calculation functions (browser and Node)
+js/steps.js                calculation steps card and equation renderer (stacked fractions, roots)
 js/help.js                 input help: (i) buttons, popup, sketch toolkit, Input Guide renderer
 help/defs-*.js             input help text and sketches (common + one file per section)
 guide.html                 Input Guide: every input with sketch, IDM reference, typical values
@@ -70,6 +73,10 @@ alignment/ cross-section/ intersections/ roadside/   section index pages and cal
 tests/spot-checks.js       checks against IDM worked examples and tables
 tests/help-check.js        every input has a help entry; every sketch builds
 ```
+
+## Calculation steps
+
+Each page's `compute()` builds its steps with `IDMSteps` (`js/steps.js`): `W = IDMSteps.start()`, then `W.eq({...})` for equations, `W.lookup({...})` for table reads, `W.check({...})` for pass/fail comparisons, and `W.end()`. The header comment in `js/steps.js` documents the expression helpers (`E.frac`, `E.inp`, `E.val`, and so on), and `alignment/superelevation.html` is the reference example. Steps use the same variables as the results, so they cannot drift from them. When you change a calculation, update its steps in the same function.
 
 ## Input help
 

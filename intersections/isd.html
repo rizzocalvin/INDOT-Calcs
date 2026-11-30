@@ -73,6 +73,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-intersections.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -84,6 +85,7 @@
     var cs = U.str("cs"), V = U.num("V"), veh = U.str("veh"), cls = U.str("cls"), scope = U.str("scope");
     var lanes = Math.max(1, U.num("lanes") || 1), med = Number(U.str("med")), g = U.num("g") || 0, ang = U.num("skew"), lw = U.num("lw") || 12, avail = U.num("avail");
     var out = "", r = null, a = scope === "3r" ? 14.5 : 18, rows = [], fig = "";
+    var W = IDMSteps.start(), E = IDMSteps.E;
     // skew-based extra lanes
     var crossedW = lanes * lw;
     var sk = C.skewExtraLanes(crossedW, isFinite(ang) ? ang : 90);
@@ -107,13 +109,20 @@
       if (g > 3) { r.tg += 0.1 * g; r.calc = 1.47 * V * r.tg; r.design = r.calc; r.adjusted = true; r.addGrade = 0.1 * g; }
     } else {
       var nc = C.isdNoControl(V, g);
-      if (!nc) { U.$("results").innerHTML = U.msg("fail", "Figure 46-10A tabulates 10, 20, 25, 30, 40, 45, 50, 55 and 60 mph only."); U.svg("dia", 10, 10); return; }
+      if (!nc) { U.$("results").innerHTML = U.msg("fail", "Figure 46-10A tabulates 10, 20, 25, 30, 40, 45, 50, 55 and 60 mph only."); U.svg("dia", 10, 10); W.clear("Figure 46-10A tabulates 10, 20, 25, 30, 40, 45, 50, 55 and 60 mph only."); return; }
       out += U.stats([["Leg along this approach", U.fmt(nc.isd, 0), "ft"]]);
       out += U.kv([["Figure 46-10A distance", nc.base + " ft", "Approach grades −3% to +3%"], ["Grade factor (" + nc.gradeRow + "% row)", nc.factor.toFixed(1), "Figure 46-10B"], ["Design leg", U.fmt(nc.isd, 0) + " ft", "", "gov"]]);
       out += U.msg("warn", "Figure 46-10A is not applicable to State highways. Compute each approach's leg with its own speed; if the sight distance cannot be provided, consider stop signs on one or more approaches.");
+      // ---- calculation steps: no traffic control
+      var gRowTxt = { "-6": "G ≤ −6%", "-5": "−6% < G ≤ −5%", "-4": "−5% < G ≤ −4%", "0": "−4% < G < +4%", "4": "+4% ≤ G < +5%", "5": "+5% ≤ G < +6%", "6": "G ≥ +6%" }[nc.gradeRow];
+      W.section("Leg along this approach (no traffic control)");
+      W.lookup({ title: "Tabulated distance (grades −3% to +3%)", ref: "Figure 46-10A", html: E.row("V", "=", E.inp(V, "V"), E.unit("mph")), result: E.row("d", "=", E.val(nc.base), E.unit("ft")) });
+      W.lookup({ title: "Grade adjustment factor (" + nc.gradeRow + "% row)", ref: "Figure 46-10B", html: E.row("G", "=", E.inp(g, "g"), E.unit("%"), ",", E.t("row " + gRowTxt), ",", "V", "=", E.inp(V, "V"), E.unit("mph")), result: E.row("f", "=", E.val(nc.factor, 1)) });
+      W.eq({ title: "Design leg", ref: "Figures 46-10A, 46-10B", gov: true, lhs: "d_design", sym: E.row("d", "×", "f"), sub: E.row(E.val(nc.base), "×", E.val(nc.factor, 1)), result: E.out(nc.isd, 0, "ft") });
+      W.end();
       U.$("results").innerHTML = out; draw(nc.isd, nc.isd, cs); return;
     }
-    if (!r) { U.$("results").innerHTML = U.msg("fail", "Design speed not tabulated."); return; }
+    if (!r) { U.$("results").innerHTML = U.msg("fail", "Design speed not tabulated."); W.clear("Design speed not tabulated."); return; }
     var design = r.design;
     out = U.stats([["Time gap, tg", U.fmt(r.tg, 2), "s"], ["ISD (leg b)", U.fmt(design, 0), "ft"], ["Leg a", a !== null ? U.fmt(a, 1) : "n/a", a !== null ? "ft" : ""]]) + out;
     rows.push(["Base time gap", r.base + " s", fig]);
@@ -123,7 +132,9 @@
     if (r.table !== null && r.table !== undefined) rows.push(["Tabulated IDM value (no adjustments)", r.table + " ft", fig]);
     rows.push(["Design ISD", U.fmt(design, r.adjusted ? 1 : 0) + " ft", r.adjusted ? "Calculated (adjusted time gap)" : "Tabulated value", "gov"]);
     out += U.kv(rows);
-    if (ang < 90 && isFinite(ang)) out += U.msg(ang < 60 ? "warn" : "info", "Skew " + ang + "°: crossing path " + U.fmt(sk.path, 1) + " ft vs lane widths " + U.fmt(crossedW, 1) + " ft (excess " + U.fmt(sk.excess, 1) + " ft) → " + sk.extra + " extra lane(s) applied." + (ang < 60 ? " Angle below 60°: the sight triangles lie along the approach legs (Figure 46-10K) and drivers in the acute quadrant must turn their heads considerably; consider realignment." : ""));
+    // lane adjustments apply to left turns, crossings and major-road left turns, not to right turns
+    var laneCase = cs === "B1" || cs === "B3" || cs === "F" || (cs === "C" && U.str("ycase") === "left");
+    if (ang > 0 && ang < 90 && isFinite(ang)) out += U.msg(ang < 60 ? "warn" : "info", "Skew " + ang + "°: crossing path " + U.fmt(sk.path, 1) + " ft vs lane widths " + U.fmt(crossedW, 1) + " ft (excess " + U.fmt(sk.excess, 1) + " ft) → " + sk.extra + " extra lane(s)" + (laneCase ? " applied." : "; not applied, since right turns get no lane adjustment.") + (ang < 60 ? " Angle below 60°: the sight triangles lie along the approach legs (Figure 46-10K) and drivers in the acute quadrant must turn their heads considerably; consider realignment." : ""));
     if ((cs === "B1" || cs === "B2") && veh === "P") out += U.msg("info", "Also check the single-unit truck (46-10.03(01)); consider the combination truck where substantial heavy vehicles enter the major road.");
     if (cs === "B1" && r.table === null) out += U.msg("warn", "Design speed not tabulated in Figure 46-10G.");
     if (isFinite(avail)) {
@@ -131,6 +142,79 @@
       out += U.msg(ok ? "pass" : "fail", "Available " + U.fmt(avail, 0) + " ft " + (ok ? "meets" : "is less than") + " the design ISD of " + U.fmt(design, 0) + " ft. " + U.badge(ok, "ISD met", "ISD not met"));
     }
     if (cs === "C") out += U.msg("info", "A yield-controlled approach also needs the stop-control departure triangle, but because the yield approach triangle is larger, no separate check is needed (46-10.02(02)).");
+
+    // ---- calculation steps
+    var VEH = { P: "passenger car", SU: "single-unit truck", CT: "combination truck" };
+    var vehT = E.t(VEH[veh]), ycase = U.str("ycase");
+    var gapRef = { B1: "Figure 46-10G", B2: "Figure 46-10H(1)", B3: "Figure 46-10H(1)", C: "Figure 46-10C", F: "Figure 46-10I" }[cs];
+    var tblRef = { B1: "Figure 46-10G", B2: "Figure 46-10H", B3: "Figure 46-10H", C: "Figure 46-10D", F: "Figure 46-10J" }[cs];
+    if (laneCase && isFinite(ang) && ang > 0 && ang < 90) {
+      W.section("Skew adjustment (46-10.06)");
+      W.eq({ title: "Width of the lanes crossed", ref: "46-10.06", lhs: "W_c", sym: E.row("N", "×", "w"), sub: E.row(E.inp(lanes, "lanes"), "×", E.inp(lw, "lw")), result: E.out(crossedW, 1, "ft") });
+      W.eq({ title: "Crossing path length at the skew", ref: "46-10.06", lhs: "P", sym: E.frac("W_c", E.fn("sin", "θ")), sub: E.frac(E.val(crossedW, 1), E.fn("sin", E.row(E.inp(ang, "skew"), E.t("°")))), result: E.out(sk.path, 1, "ft") });
+      W.eq({ title: "Extra path length", ref: "46-10.06", lhs: "ΔP", sym: E.row("P", "−", "W_c"), sub: E.row(E.val(sk.path, 1), "−", E.val(crossedW, 1)), result: E.out(sk.excess, 1, "ft") });
+      if (sk.excess >= 12) W.eq({ title: "Lanes added for skew (one per full 12 ft of extra path)", ref: "46-10.06", lhs: "n_skew", sym: E.fn("floor", E.frac("ΔP", 12)), sub: E.fn("floor", E.frac(E.val(sk.excess, 1), 12)), result: E.out(sk.extra, 0) });
+      else W.check({ title: "Lanes added for skew", ref: "46-10.06", lhs: E.row("ΔP", "=", E.val(sk.excess, 2), E.unit("ft")), op: "<", rhs: E.row(12, E.unit("ft")), ok: null, note: "Less than 12 ft of extra path, so n<sub>skew</sub> = 0." });
+    }
+
+    W.section("Time gap");
+    var baseHtml = cs === "B1" ? E.row("V", "=", E.inp(V, "V"), E.unit("mph"), ",", vehT, veh === "P" ? [",", E.t(cls === "local" ? "local road" : "collector or arterial")] : "")
+      : cs === "C" ? E.row(vehT, ",", E.t(ycase + " turn"))
+      : cs === "F" ? E.row(vehT, ",", E.t("left turn from the major road"))
+      : E.row(vehT, ",", E.t(cs === "B2" ? "right turn" : "crossing"));
+    W.lookup({ title: "Base time gap", ref: gapRef, html: baseHtml, result: E.row("t_base", "=", E.val(r.base, 1), E.unit("s")),
+      note: cs === "C" ? "Stop-control gap plus 0.5 s (46-10.02)." : (cs === "B2" && veh !== "P" ? "The IDM tabulates the right-turn ISD for passenger cars only; the Figure 46-10H(1) truck gap is used." : "") });
+    var tgSym = ["t_base"], tgSub = [E.val(r.base, 1)];
+    if (laneCase) {
+      var perSrc = { B1: IDM.int.stopLeft, B3: IDM.int.crossGap, F: IDM.int.majorLeftGap, C: { perLaneP: 0.5, perLaneTruck: 0.7 } }[cs];
+      var per = veh === "P" ? perSrc.perLaneP : perSrc.perLaneTruck;
+      var nExtra = (cs === "B3" ? Math.max(0, lanes - 2) : lanes - 1) + med + skewExtra;
+      var nSym = cs === "B3" ? E.fn("max", E.row(0, ",", E.row("N", "−", 2))) : E.p(E.row("N", "−", 1));
+      var nSub = cs === "B3" ? E.fn("max", E.row(0, ",", E.row(E.inp(lanes, "lanes"), "−", 2))) : E.p(E.row(E.inp(lanes, "lanes"), "−", 1));
+      W.eq({ title: { B1: "Additional lanes from the left, in excess of one", C: "Additional lanes from the left, in excess of one", B3: "Additional lanes beyond two, and a narrow median", F: "Additional opposing lanes beyond one, and a narrow median" }[cs],
+        ref: gapRef + ", 46-10.06", lhs: "n_add", sym: E.row(nSym, "+", "n_median", "+", "n_skew"), sub: E.row(nSub, "+", E.inp(med, "med"), "+", E.val(skewExtra)), result: E.out(nExtra, 0),
+        note: "N = lanes to be crossed; n<sub>median</sub> = 1 for a narrow median that cannot store the design vehicle." });
+      W.eq({ title: "Lane and median adjustment", ref: gapRef, lhs: "Δt_lanes", sym: E.row(E.c(per) + E.unit("s"), "×", "n_add"), sub: E.row(E.c(per), "×", E.val(nExtra)), result: E.out(r.addLanes, 2, "s"),
+        note: (veh === "P" ? "0.5 s per lane for a passenger car." : "0.7 s per lane for a truck.") });
+      tgSym.push("+", "Δt_lanes"); tgSub.push("+", E.val(r.addLanes, 2));
+    } else {
+      W.text(cs === "B2" ? "Right turn: no lane or median adjustment (this page follows Figure 46-10H(1), which adjusts the crossing maneuver only)." : "Yield right turn: no lane adjustment (Figure 46-10C).");
+    }
+    if (cs === "C") {
+      W.text("Yield control: the IDM gives no grade adjustment.");
+    } else {
+      var grPer = cs === "B1" ? IDM.int.stopLeft.gradePerPct : cs === "F" ? IDM.int.majorLeftGap.gradePerPct : IDM.int.crossGap.gradePerPct;
+      var addG = r.addGrade || 0;
+      if (g > 3) W.eq({ title: "Minor-road upgrade steeper than 3%", ref: gapRef, lhs: "Δt_grade", sym: E.row(E.c(grPer) + E.unit("s/%"), "×", "G"), sub: E.row(E.c(grPer), "×", E.inp(g, "g")), result: E.out(addG, 2, "s"),
+        note: cs === "B1" ? "Applies only when the rear wheels of the design vehicle are on the upgrade." : "" });
+      else W.lookup({ title: "Grade adjustment", ref: gapRef, html: E.row("G", "=", E.inp(g, "g"), E.unit("%"), "≤", 3, E.unit("%")), result: E.row("Δt_grade", "=", E.out(0, 1), E.unit("s")), note: "Only a minor-road upgrade steeper than 3% adds time." });
+      tgSym.push("+", "Δt_grade"); tgSub.push("+", E.val(addG, 2));
+    }
+    W.eq({ title: "Total time gap", ref: gapRef, lhs: "t_g", sym: E.row.apply(null, tgSym), sub: E.row.apply(null, tgSub), result: E.out(r.tg, 2, "s") });
+
+    W.section("Intersection sight distance (leg b)");
+    W.eq({ title: "Calculated ISD", ref: fig, lhs: "ISD", sym: E.row(1.47, "·", "V_major", "·", "t_g"), sub: E.row(1.47, "·", E.inp(V, "V"), "·", E.val(r.tg, 2)), result: E.out(r.calc, 1, "ft"),
+      note: "1.47 converts mph to ft/s." });
+    var hasTbl = r.table !== null && r.table !== undefined;
+    if (hasTbl) W.lookup({ title: "Tabulated ISD (no adjustments)", ref: tblRef, html: E.row("V", "=", E.inp(V, "V"), E.unit("mph"), ",", vehT, cs === "B1" && veh === "P" ? [",", E.t(cls === "local" ? "local road" : "collector or arterial")] : ""), result: E.row("ISD", "=", E.val(r.table), E.unit("ft")) });
+    else W.text("No tabulated ISD in " + tblRef + " for a " + VEH[veh] + " at " + V + " mph; the calculated value is used.");
+    W.lookup({ title: "Design ISD", gov: true, ref: r.adjusted ? "Calculated value" : tblRef,
+      html: E.t(!hasTbl ? "No tabulated value: use the calculated ISD" : r.adjusted ? "Time gap adjusted: use the calculated ISD" : "No adjustments: use the tabulated ISD"),
+      result: E.row("ISD", "=", E.out(design, r.adjusted ? 1 : 0, "ft")),
+      note: hasTbl && r.adjusted ? "Tabulated value without adjustments: " + r.table + " ft (difference " + (design - r.table >= 0 ? "+" : "−") + U.fmt(Math.abs(design - r.table), 1) + " ft)."
+        : hasTbl && Math.abs(r.calc - r.table) >= 0.05 ? "The IDM table rounds: " + U.fmt(r.calc, 1) + " ft is printed as " + r.table + " ft." : "" });
+
+    W.section("Leg a (minor road)");
+    if (cs === "C") W.lookup({ title: "Minor-road leg, yield control (10 mph turning speed)", ref: "46-10.02(02)", html: E.t("Yield-controlled approach"), result: E.row("a", "=", E.out(a, 1, "ft")) });
+    else if (cs === "F") W.text("Leg a does not apply: the turning vehicle is on the major road.");
+    else W.lookup({ title: "Decision point from the edge of the major-road travel lane", ref: "46-10.03(01)", html: E.t(scope === "3r" ? "3R project" : "New construction or reconstruction"), result: E.row("a", "=", E.out(a, 1, "ft")) });
+
+    if (isFinite(avail)) {
+      W.section("Available sight distance");
+      W.check({ title: "Available sight distance ≥ design ISD", lhs: E.row(E.t("available"), "=", E.inp(avail, "avail"), E.unit("ft")), op: "≥", rhs: E.row("ISD", "=", E.val(design, r.adjusted ? 1 : 0), E.unit("ft")), ok: avail >= design - 1e-9, yes: "ISD met", no: "ISD not met" });
+    }
+    W.end();
+
     U.$("results").innerHTML = out;
     draw(a, design, cs);
   }

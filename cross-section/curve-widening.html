@@ -60,6 +60,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-cross-section.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -69,9 +70,15 @@
   function compute() {
     var R = U.num("R"), V = U.num("V"), Wn = Number(U.str("Wn")), N = U.num("N"), u = U.num("u"), A = U.num("A"), Lf = U.num("Lf"), fds = U.num("fds");
     var wbs = U.str("wb").split(/[,;\s]+/).map(Number).filter(function (x) { return isFinite(x) && x > 0; });
-    if (!(R > 0) || !wbs.length) { U.$("results").innerHTML = U.msg("warn", "Enter a radius and at least one wheelbase."); return; }
+    if (!(R > 0) || !wbs.length) { U.$("results").innerHTML = U.msg("warn", "Enter a radius and at least one wheelbase."); IDMSteps.clear("Enter a radius and at least one wheelbase."); return; }
     var r = C.gbWidening({ N: N, Wn: Wn, R: R, V: V, u: u, wheelbases: wbs, A: A, Lfront: Lf });
     var w = r.w, need = w > IDM.xs.widening.disregardFt;
+    var sumL2 = wbs.reduce(function (s, l) { return s + l * l; }, 0);
+    if (!isFinite(w)) {
+      var why = R * R < sumL2 ? "The radius is too small for these wheelbases (R² must exceed ΣLi²)." : "Enter u, A, L, V and N to compute the widening.";
+      U.$("results").innerHTML = U.msg("warn", why); IDMSteps.clear(why); U.svg("dia", 900, 300); return;
+    }
+    steps(r, R, V, Wn, N, u, A, Lf, fds, wbs, sumL2, w, need);
     var out = U.stats([["Calculated widening, w", U.fmt(w, 2), "ft"], ["IDM action", need ? "Full-depth shoulders" : "Disregard", ""]]);
     out += U.kv([
       ["Track width on curve, U", U.fmt(r.U, 2) + " ft", "u + R − √(R² − ΣLi²)"],
@@ -91,6 +98,52 @@
     }
     U.$("results").innerHTML = out;
     draw(w, Wn, need);
+  }
+
+  // ---- calculation steps (Green Book Section 3.3.10 equations, as computed by IDMCalc.gbWidening)
+  function steps(r, R, V, Wn, N, u, A, Lf, fds, wbs, sumL2, w, need) {
+    var W = IDMSteps.start(), E = IDMSteps.E, GB = "Green Book 3.3.10";
+    var Ri = function () { return E.inp(R, "R"); };
+    W.section("Green Book Section 3.3.10 equations (not in the IDM)");
+    // ΣLi² expanded
+    W.eq({ title: "Sum of squared wheelbases", ref: GB, lhs: E.row("Σ", "L_i^2"),
+      sym: E.row.apply(null, wbs.map(function (l, i) { return "L_" + (i + 1) + "^2"; }).reduce(function (a, s, i) { return i ? a.concat(["+", s]) : [s]; }, [])),
+      sub: E.row.apply(null, wbs.map(function (l) { return E.pow(E.inp(l, "wb"), 2); }).reduce(function (a, s, i) { return i ? a.concat(["+", s]) : [s]; }, [])),
+      result: E.out(sumL2, 2, "ft²") });
+    var root = Math.sqrt(R * R - sumL2);
+    W.eq({ title: "Track width on curve", ref: GB, lhs: "U",
+      sym: E.row("u", "+", "R", "−", E.sqrt(E.row("R^2", "−", "Σ", "L_i^2"))),
+      sub: E.row(E.inp(u, "u"), "+", Ri(), "−", E.sqrt(E.row(E.pow(Ri(), 2), "−", E.val(sumL2, 2)))),
+      result: E.row(E.inp(u, "u"), "+", Ri(), "−", E.val(root, 3)),
+      then: ["", E.out(r.U, 2, "ft")] });
+    W.lookup({ title: "Lateral clearance per vehicle", ref: GB, html: E.row("W_n", "=", E.inp(Wn, "Wn"), E.unit("ft")),
+      result: E.row("C", "=", E.val(r.C, 2), E.unit("ft")), note: "Green Book: C = 2.0, 2.5 and 3.0 ft for tangent traveled-way widths of 20, 22 and 24 ft." });
+    var inner = R * R + A * (2 * Lf + A);
+    W.eq({ title: "Front overhang width", ref: GB, lhs: "F_A",
+      sym: E.row(E.sqrt(E.row("R^2", "+", "A", E.p(E.row(2, "L", "+", "A")))), "−", "R"),
+      sub: E.row(E.sqrt(E.row(E.pow(Ri(), 2), "+", E.inp(A, "A"), E.p(E.row(2, "×", E.inp(Lf, "Lf"), "+", E.inp(A, "A"))))), "−", Ri()),
+      result: E.row(E.sqrt(E.val(inner, 2)), "−", Ri()),
+      then: ["", E.out(r.FA, 2, "ft")] });
+    W.eq({ title: "Extra width allowance for driving difficulty", ref: GB, lhs: "Z",
+      sym: E.frac(E.row(0.1, "V"), E.sqrt("R")),
+      sub: E.frac(E.row(0.1, "×", E.inp(V, "V")), E.sqrt(Ri())),
+      result: E.out(r.Z, 2, "ft") });
+    W.eq({ title: "Traveled-way width on the curve", ref: GB, lhs: "W_c",
+      sym: E.row("N", E.p(E.row("U", "+", "C")), "+", E.p(E.row("N", "−", 1)), "F_A", "+", "Z"),
+      sub: E.row(E.inp(N, "N"), "×", E.p(E.row(E.val(r.U, 2), "+", E.val(r.C, 2))), "+", E.p(E.row(E.inp(N, "N"), "−", 1)), "×", E.val(r.FA, 2), "+", E.val(r.Z, 2)),
+      result: E.out(r.Wc, 2, "ft"), note: "Intermediate values are carried at full precision; the last digit of the sum may differ from adding the rounded values." });
+    W.eq({ title: "Widening", ref: GB, gov: true, lhs: "w", sym: E.row("W_c", "−", "W_n"), sub: E.row(E.val(r.Wc, 2), "−", E.inp(Wn, "Wn")), result: E.out(w, 2, "ft") });
+    W.section("IDM practice (305-3.06)");
+    var dis = IDM.xs.widening.disregardFt;
+    W.check({ title: "Widening of 2 ft or less can be disregarded", ref: "305-3.06", lhs: E.row("w", "=", E.val(w, 2), E.unit("ft")), op: "≤", rhs: E.row(E.val(dis), E.unit("ft")),
+      ok: !need, yes: "Disregard", no: "Provide full-depth shoulders" });
+    if (!need) { W.end(); return; }
+    W.eq({ title: "Full-depth shoulder width per side (if split equally)", ref: "305-3.06", lhs: E.frac("w", 2), sub: E.frac(E.val(w, 2), 2), result: E.out(w / 2, 2, "ft") });
+    if (isFinite(fds)) {
+      W.eq({ title: "Full-depth shoulder provided, both sides", lhs: E.t("Provided"), sym: E.row(2, "×", E.t("each side")), sub: E.row(2, "×", E.inp(fds, "fds")), result: E.out(2 * fds, undefined, "ft") });
+      W.check({ title: "Full-depth shoulders cover the widening", ref: "305-3.06", lhs: E.row(E.val(2 * fds), E.unit("ft")), op: "≥", rhs: E.row("w", "=", E.val(w, 2), E.unit("ft")), ok: 2 * fds >= w - 1e-9 });
+    }
+    W.end();
   }
 
   function draw(w, Wn, need) {

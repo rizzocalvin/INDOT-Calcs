@@ -76,6 +76,7 @@
 <script src="../js/help.js"></script>
 <script src="../help/defs-common.js"></script>
 <script src="../help/defs-cross-section.js"></script>
+<script src="../js/steps.js"></script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
@@ -118,7 +119,47 @@
     if (surf === "nsa") out += U.msg("info", "Non-State facility with aggregate surface: 6% cross slope (45-1.01(02)).");
     if (aux && edge === "paved" && sw <= 4) out += U.msg("info", "A narrow shoulder next to the auxiliary lane matches the auxiliary-lane slope.");
     U.$("results").innerHTML = out;
+    steps(type, n, surf, base, lanes, aux, auxS, outsideLane, edge, sw, ud, sh);
     draw(lanes, w, aux ? { s: auxS } : null, sh, sw, edge);
+  }
+
+  // ---- calculation steps (same variables as compute())
+  function steps(type, n, surf, base, lanes, aux, auxS, outsideLane, edge, sw, ud, sh) {
+    var W = IDMSteps.start(), E = IDMSteps.E;
+    var selTxt = function (id) { var el = U.$(id); return el && el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : ""; };
+    var dirTxt = function (l) { return l.dir > 0 ? "away from median" : "toward median"; };
+    W.section("Travel lanes");
+    W.lookup({ title: "Basic travel-lane cross slope", ref: "45-1.01(02)", html: E.row(E.t("route / surface:"), E.inp(selTxt("surf"), "surf")),
+      result: E.row("S", "=", E.val(base, 1), E.unit("%")), note: surf === "nsa" ? "Non-State aggregate surface: 6%." : "State highway and non-State paved: 2%." });
+    var arr = {
+      u2: "Crowned at the centerline; the lane slopes away from the center.",
+      dnew: n === 1 ? "One lane per direction: slopes away from the median." : n === 2 ? "Crowned at the one-way roadway centerline (between lanes 1 and 2)." : n === 3 ? "Crown on the line between the center lane and the median-side lane; the right two lanes slope outward." : "Crowned at the one-way roadway centerline (two lanes each side).",
+      dadd: "Existing crown kept; added lanes match the adjacent lane and slope outward. A third or fourth lane sloping the same direction is 3%.",
+      exist: "All lanes slope one direction (outward)." + (n >= 3 ? " With three or more lanes, the outside lane is 3%." : "")
+    }[type];
+    W.lookup({ title: "Crown location", ref: "45-1.01(02)", html: E.row(E.inp(selTxt("type"), "type"), ",", E.inp(n, "n"), E.t("lane(s) per direction")), result: E.t(arr) });
+    lanes.forEach(function (l, i) {
+      var why = l.s === base ? "basic slope" : "3% (" + (type === "dadd" ? "third or later lane sloping the same direction" : "outside lane of three or more sloped one direction") + ")";
+      W.lookup({ title: "Lane " + (i + 1) + (i === 0 ? " (median / crown side)" : i === lanes.length - 1 ? " (outside)" : ""), ref: "45-1.01(02)",
+        html: E.t(why), result: E.row("S_" + (i + 1), "=", E.out(l.s, 1, "%"), E.t(dirTxt(l))) });
+    });
+    if (aux) {
+      W.section("Auxiliary lane");
+      W.eq({ title: "Auxiliary-lane cross slope (1% greater than the adjacent through lane)", ref: "45-1.03",
+        lhs: "S_aux", sym: E.row("S_adj", "+", E.c(1), E.unit("%")), sub: E.row(E.val(outsideLane.s, 1), "+", E.c(1)), result: E.out(auxS, 1, "%"),
+        note: "Adjacent lane = lane " + lanes.length + " (outside)." });
+    }
+    W.section("Shoulder / outside edge");
+    var edgeIn = E.inp(selTxt("edge"), "edge"), ref = sh.src;
+    if (edge === "curb") W.lookup({ title: "Curb offset slope", ref: ref, gov: true, html: E.row(edgeIn, E.t("(paved): same slope as the adjacent lane,"), E.val(outsideLane.s, 1), E.unit("%")), result: E.out(sh.text) });
+    else if (edge === "agg" || edge === "earth") W.lookup({ title: "Shoulder slope", ref: ref, gov: true, html: edgeIn, result: E.out(sh.text), note: "The diagram draws the midpoint of the range (" + sh.parts[0][1] + "%)." });
+    else if (sw <= 4) W.lookup({ title: "Paved shoulder 4 ft or narrower", ref: ref, gov: true, html: E.row(E.t("paved width"), E.inp(sw, "sw"), E.unit("ft"), "≤", 4, E.unit("ft"), E.t(": match the adjacent lane,"), E.val(outsideLane.s, 1), E.unit("%")), result: E.out(sh.text) });
+    else if (ud) {
+      W.lookup({ title: "Paved shoulder wider than 4 ft, with underdrains", ref: ref, gov: true, html: E.row(E.t("paved width"), E.inp(sw, "sw"), E.unit("ft"), ">", 4, E.unit("ft"), ",", E.inp(selTxt("ud"), "ud")), result: E.out(sh.text) });
+      W.eq({ title: "Width of the 4% part", ref: ref, lhs: E.t("4% width"), sym: E.row(E.t("shoulder width"), "−", E.c(2)), sub: E.row(E.inp(sw, "sw"), "−", E.c(2)), result: E.out(sw - 2, 1, "ft"),
+        note: "The first 2 ft next to the travel lane are at the lane slope (" + outsideLane.s.toFixed(1) + "%)." });
+    } else W.lookup({ title: "Paved shoulder wider than 4 ft, without underdrains", ref: ref, gov: true, html: E.row(E.t("paved width"), E.inp(sw, "sw"), E.unit("ft"), ">", 4, E.unit("ft"), ",", E.inp(selTxt("ud"), "ud")), result: E.out(sh.text) });
+    W.end();
   }
 
   function shoulder(edge, sw, ud, laneS) {
