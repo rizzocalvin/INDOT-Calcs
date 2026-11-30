@@ -203,10 +203,16 @@ svg.sk { width: 100%; height: auto; display: block; background: var(--surface-2)
 .sk text.b { font-weight: 700; }
 .sk text.muted { fill: var(--ink-3); stroke: none; }
 
+/* IDM reference links (to the in.gov chapter PDFs) */
+a.idm-ref { color: var(--accent); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; }
+a.idm-ref:hover { text-decoration-style: solid; }
+.src-ch a.idm-ref { color: inherit; font-weight: 700; }
+
 /* slim source bar (replaces the chapter chips, verify banner and toolbar) */
 .srcbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: .8rem; color: var(--ink-3); margin: 4px 0 16px; padding: 0 0 10px; border-bottom: 1px solid var(--line); }
 .src-chs { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .src-ch b { color: var(--ink-2); }
+.src-newer { color: var(--warn); font-weight: 600; }
 .src-verify > summary { cursor: pointer; color: var(--warn); font-weight: 600; list-style: none; }
 .src-verify > summary::-webkit-details-marker { display: none; }
 .src-verify > summary::before { content: "⚠ "; }
@@ -338,5 +344,6 @@ details.fold > summary:focus-visible { outline: 2px solid var(--accent); outline
   .card { break-inside: avoid; border-color: #bbb; }
   .site-footer { background: #fff; }
   a { color: #000; text-decoration: none; }
+  a.idm-ref { text-decoration: none; }
   .field input, .field select { border: 0; padding: 0; appearance: none; -webkit-appearance: none; }
 }

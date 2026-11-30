@@ -99,6 +99,7 @@
       (rows ? "<div>IDM chapters used on this page (2013 IDM, latest revision on chapter cover):</div>" + rows : "") +
       '<p style="margin-top:10px">Not an official INDOT product.</p></div>';
     document.body.appendChild(f);
+    if (window.IDMRefs) IDMRefs.link(f);
   };
 
   /*
@@ -121,7 +122,8 @@
       bar.className = "srcbar";
       bar.innerHTML = '<span class="src-chs">' + (cfg.chapters || []).map(function (c) {
           var m = src[c] || {};
-          return '<span class="src-ch" title="' + esc(m.title || "") + '"><b>IDM Ch. ' + esc(c) + "</b> " + esc(m.latest || "") + "</span>";
+          return '<span class="src-ch" title="' + esc(m.title || "") + '"><b>IDM Ch. ' + esc(c) + "</b> " + esc(m.latest || "") + "</span>" +
+            (m.newerPosted ? '<span class="src-newer" title="INDOT posted a newer PDF of this chapter than the one these values were transcribed from. Check it for changes.">⚠ newer Ch. ' + esc(c) + " PDF posted " + esc(m.newerPosted) + ", not yet reviewed</span>" : "");
         }).join("") + "</span>" +
         '<details class="src-verify"><summary>Verify before use</summary><div>This calculator applies values transcribed from the 2013 IDM chapters listed (with the revisions shown). Verify results against the current IDM and apply engineering judgment; it does not replace the design-exception process. Chapter titles and revision memos are listed at the bottom of the page.</div></details>' +
         '<span class="src-tools no-print"><button class="btn btn-sm" type="button" id="printBtn" title="Print or save as PDF (all sections expanded)">Print</button>' +
@@ -140,6 +142,7 @@
     }
     UI.footer(cfg.chapters);
     if (window.IDMHelp) IDMHelp.attach();
+    if (window.IDMRefs) IDMRefs.link(document.querySelector("main"));
     document.title = cfg.title + " | INDOT IDM Calculators";
   };
 
@@ -298,7 +301,10 @@
       }
     });
     var run = function () {
-      try { fn(); UI.foldResults(); } catch (err) {
+      try {
+        fn(); UI.foldResults();
+        if (window.IDMRefs) { IDMRefs.link(UI.$("results")); IDMRefs.link(UI.$("steps")); }
+      } catch (err) {
         var r = UI.$("results");
         if (r) r.innerHTML = '<div class="msg fail">Calculation error: ' + esc(err.message) + "</div>";
         if (window.IDMSteps && document.getElementById("steps")) IDMSteps.clear("Calculation error: " + esc(err.message));

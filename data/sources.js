@@ -51,7 +51,9 @@ IDM.sources = {
         ["13-09", "Apr. 2013"], ["13-11", "May 2013"], ["16-17", "Apr. 2016"], ["17-10", "May 2017"], ["17-17", "Aug. 2017"]
       ],
       latest: "Aug. 2017 (Design Memo 17-17)",
-      pdfDate: "2025-03-14"
+      pdfDate: "2025-03-14",
+      // in.gov posted a different Chapter 49 PDF on 2026-11-12 (3,521,237 bytes vs 3,498,665 used here); not yet reviewed
+      newerPosted: "2026-11-12"
     },
     "53": {
       title: "Geometric Design Tables (New Construction/Reconstruction)",

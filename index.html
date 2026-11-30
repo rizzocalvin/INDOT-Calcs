@@ -22,6 +22,8 @@
   </section>
 </main>
 <script src="data/sources.js"></script>
+<script src="data/links.js"></script>
+<script src="js/refs.js"></script>
 <script src="js/common.js"></script>
 <script>
   IDMUI.header("");
@@ -35,6 +37,7 @@
     Object.keys(ch).sort(function (a, b) { return Number(a) - Number(b); }).map(function (k) {
       return '<tr><td>Ch. ' + k + '</td><td>' + IDMUI.esc(ch[k].title) + '</td><td>' + IDMUI.esc(ch[k].latest) + '</td><td>' + IDMUI.esc(ch[k].pdfDate) + '</td></tr>';
     }).join("");
+  IDMRefs.link(document.getElementById("chapters"));
   IDMUI.footer([]);
 </script>
 </body>

@@ -289,6 +289,7 @@
     current = btn;
     p.innerHTML = H.popupHTML(def, note);
     p.setAttribute("aria-labelledby", "ip-title");
+    if (window.IDMRefs) IDMRefs.link(p);
     p.hidden = false;
     btn.setAttribute("aria-expanded", "true");
     position(btn);
@@ -371,6 +372,7 @@
       }).join("");
     }).join("");
     el.innerHTML = toc + body;
+    if (window.IDMRefs) IDMRefs.link(el);
     if (location.hash) {
       var t = document.getElementById(location.hash.slice(1));
       if (t) { t.classList.add("target"); setTimeout(function () { t.scrollIntoView(); }, 0); }
