@@ -33,9 +33,15 @@
   </div>
 
   <section class="card diagram">
-    <h2>Diagram</h2>
+    <h2>Diagram: merging or lane-shift taper (Figure 502-2J)</h2>
     <svg id="dia" aria-label="Taper plan view"></svg>
     <div class="cap">Plan view; longitudinal and lateral scales differ so the taper is visible.</div>
+  </section>
+
+  <section class="card diagram">
+    <h2>Diagram: added through lane at an intersection (Figure 46-7A)</h2>
+    <svg id="dia2" aria-label="Added through lane plan view"></svg>
+    <div class="cap">Plan view of one direction of travel, laid out as in Figure 46-7A: the added lane continues DE beyond the intersection, then ends with the lane-drop taper. The approach end (storage and approach taper) is not calculated here. Longitudinal and lateral scales differ.</div>
   </section>
 
   <section class="card context">
@@ -121,6 +127,53 @@
     W.end();
     U.$("results").innerHTML = out;
     draw(isFinite(L) ? L : 0, isFinite(off) ? off : 0, rate, type);
+    draw2(r ? r[1] : null, r && isFinite(r[2] * w2) ? r[2] * w2 : null, isFinite(w2) ? w2 : 12, r ? r[2] : null, V2);
+  }
+
+  // Figure 46-7A layout: one direction of travel (traffic left to right), added lane on the outside
+  function draw2(DE, Ld, w2, rate2, V2) {
+    var W = 900, H = 250, svg = U.svg("dia2", W, H);
+    U.defs(svg);
+    if (DE === null) { U.text(svg, W / 2, H / 2, "Design speed not in Figure 46-7A.", { anchor: "middle", size: 13 }); return; }
+    var vs = 3, lane = 12, nThru = 2, y0 = 78, yThru = y0 + nThru * lane * vs, wPx = Math.max(w2, 1) * vs;
+    var xi1 = 70, xi2 = 150, LdUse = Ld === null ? 0 : Ld;
+    var sc = (W - xi2 - 50) / Math.max(DE + LdUse, 1);
+    var xDE = xi2 + DE * sc, xEnd = xDE + LdUse * sc;
+    // through lanes and the added lane
+    U.el(svg, "rect", { x: 0, y: y0, width: W, height: nThru * lane * vs, fill: "var(--road)" });
+    U.el(svg, "rect", { x: 0, y: yThru, width: xDE, height: wPx, fill: "var(--road)" });
+    U.el(svg, "polygon", { points: [xDE, yThru, xEnd, yThru, xDE, yThru + wPx].join(" "), fill: "var(--road-2)" });
+    // cross street
+    U.el(svg, "rect", { x: xi1, y: 30, width: xi2 - xi1, height: H - 70, fill: "var(--road)" });
+    // edge and lane lines
+    U.line(svg, 0, y0, xi1, y0, "var(--ink-2)", 1.5); U.line(svg, xi2, y0, W, y0, "var(--ink-2)", 1.5);
+    U.line(svg, 0, y0 + lane * vs, xi1, y0 + lane * vs, "#fff", 2, "14 10");
+    U.line(svg, xi2, y0 + lane * vs, W, y0 + lane * vs, "#fff", 2, "14 10");
+    U.line(svg, 0, yThru, xi1, yThru, "#fff", 2, "14 10");
+    U.line(svg, xi2, yThru, xDE, yThru, "#fff", 2, "14 10");
+    U.line(svg, xEnd, yThru, W, yThru, "var(--ink-2)", 1.5);
+    U.line(svg, 0, yThru + wPx, xi1, yThru + wPx, "var(--ink-2)", 1.5);
+    U.line(svg, xi2, yThru + wPx, xDE, yThru + wPx, "var(--ink-2)", 1.5);
+    U.line(svg, xDE, yThru + wPx, xEnd, yThru, "var(--ink-2)", 1.5);
+    // stop line on the approach
+    U.line(svg, xi1 - 4, y0, xi1 - 4, yThru + wPx, "#fff", 3);
+    U.text(svg, xi1 - 8, yThru + wPx + 16, "stop line", { anchor: "end", size: 11 });
+    // labels
+    U.text(svg, 10, 22, "Traffic →", { size: 12 });
+    U.text(svg, (xi1 + xi2) / 2, H - 28, "cross street", { anchor: "middle", size: 11 });
+    U.text(svg, xi2 + 8, yThru + wPx / 2 + 4, "added through lane", { size: 11, fill: "#fff" });
+    // dimensions
+    U.line(svg, xi2, 34, xi2, y0, "var(--ink-3)", 1, "4 4");
+    U.line(svg, xDE, 34, xDE, yThru + wPx + 26, "var(--ink-3)", 1, "4 4");
+    U.line(svg, xEnd, 34, xEnd, yThru + wPx + 26, "var(--ink-3)", 1, "4 4");
+    U.dim(svg, xi2, 44, xDE, 44, "DE = " + U.fmt(DE, 0) + " ft (min.)", { dy: -6, size: 12 });
+    if (Ld !== null && LdUse > 0) {
+      U.dim(svg, xDE, 44, xEnd, 44, "taper " + U.fmt(Ld, 0) + " ft (" + rate2 + ":1)", { dy: -6, size: 12 });
+      U.dim(svg, xi2, yThru + wPx + 22, xEnd, yThru + wPx + 22, "DE + taper = " + U.fmt(DE + Ld, 0) + " ft", { dy: 16, size: 12 });
+      U.dim(svg, xDE - 14, yThru, xDE - 14, yThru + wPx, "", {});
+      U.text(svg, xDE - 20, yThru + wPx / 2 + 4, U.fmt(w2, 1) + " ft", { anchor: "end", size: 11, fill: "#fff" });
+    } else U.text(svg, xDE + 8, 40, "Enter the lane width dropped for the taper.", { size: 12 });
+    U.text(svg, W - 10, H - 8, V2 + " mph", { anchor: "end", size: 11 });
   }
 
   function draw(L, off, rate, type) {
@@ -134,7 +187,7 @@
     if (type === "merge") {
       U.el(svg, "polygon", { points: [0, y0 + lane * vs, xt, y0 + lane * vs, xe, y0 + lane * vs, xt, y0 + lane * vs + off * vs, 0, y0 + lane * vs + off * vs].join(" "), fill: "var(--road)" });
       U.el(svg, "polygon", { points: [xt, y0 + lane * vs + off * vs, xe, y0 + lane * vs, xt, y0 + lane * vs].join(" "), fill: "var(--road-2)" });
-      U.line(svg, 0, y0 + lane * vs, xt, y0 + lane * vs, "var(--surface)", 2, "14 10");
+      U.line(svg, 0, y0 + lane * vs, xt, y0 + lane * vs, "#fff", 2, "14 10");
     } else {
       U.el(svg, "polygon", { points: [xt, y0, xe, y0 + off * vs, W, y0 + off * vs, W, y0 + lane * vs + off * vs, xe, y0 + lane * vs + off * vs, xt, y0 + lane * vs].join(" "), fill: "var(--road)" });
       U.el(svg, "rect", { x: xt, y: y0, width: W - xt, height: lane * vs, fill: "var(--bg)" });
