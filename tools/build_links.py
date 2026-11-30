@@ -2,7 +2,8 @@
 Build data/links.js: official INDOT chapter PDF URLs plus the PDF page of each figure, section,
 equation and example, so references on the site open at the right page.
 
-Run:  python tools/build_links.py "<folder of IDM chapter PDFs>"
+Run:  python tools/build_links.py "<folder of IDM chapter PDFs>" ["<another folder>" ...]
+      (when a chapter PDF is in more than one folder, the folder listed last wins)
 Needs pymupdf (pip install pymupdf).
 
 When INDOT revises a chapter: download the new PDF into the folder, check that its size matches the file
@@ -12,7 +13,12 @@ Chapters not in VERIFIED still get links, but to the start of the chapter PDF on
 import glob, os, re, json, sys
 import pymupdf
 
-SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "INDOT Review", "references", "idm")
+SRCS = sys.argv[1:] or [os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "INDOT Review", "references", "idm")]
+def find_pdf(ch):
+    hits = []
+    for d in SRCS:
+        hits += glob.glob(os.path.join(d, "Chapter_%s_-*.pdf" % ch)) or glob.glob(os.path.join(d, "Chapter_%s_*.pdf" % ch))
+    return hits[-1] if hits else None
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "links.js")
 CHECKED = "2026-11-29"
 BASE = "https://www.in.gov/dot/div/contracts/design/"
@@ -39,8 +45,8 @@ URLS = {
   "607": "Part%206/Chapter%20607%20-%20Pavement%20Pay%20Items.pdf",
 }
 # chapters whose local PDF matched the posted file byte for byte on CHECKED
-# (Chapter 49 was revised on in.gov on 2026-11-12 and differs from the copy used, so it is left out)
-VERIFIED = {"40", "42", "44", "45", "46", "53", "54", "55", "56", "305", "502"}
+# (Chapter 49: use the PDF posted 2026-11-12, reviewed 2026-11-29; editorial changes only)
+VERIFIED = {"40", "42", "44", "45", "46", "49", "53", "54", "55", "56", "305", "502"}
 
 ID_FIG = r"(\d{2,3}-\d+[A-Z]?(?:\(\d+\))?)"
 ID_SEC = r"(\d{2,3}-\d+\.\d+(?:\(\d+\))?)"
@@ -52,23 +58,25 @@ for ch, rel in URLS.items():
     out["chapters"][ch] = entry
     if ch not in VERIFIED:
         continue
-    f = glob.glob(os.path.join(SRC, "Chapter_%s_-*.pdf" % ch))
+    f = find_pdf(ch)
     if not f:
         print("missing PDF for chapter", ch); continue
-    doc = docs[ch] = pymupdf.open(f[0])
+    doc = docs[ch] = pymupdf.open(f)
     pages = entry["pages"]
     def put(k, i):
         if k not in pages:
             pages[k] = i + 1
+    figcand = {}   # figure id -> [(lines from the bottom of the page, page index)]
     for i, p in enumerate(doc):
         t = p.get_text()
         if t.count("....") > 3:      # table of contents
             continue
-        for line in t.splitlines():
-            s = line.strip()
-            m = re.match(r"^Figure\s+" + ID_FIG + r"\s*(?:\(Page\s+\d+\s+of\s+\d+\)|\[Rev[^\]]*\]|\(Rev[^)]*\))?\s*$", s)
+        lines = [l.strip() for l in t.splitlines() if l.strip()]
+        for n, s in enumerate(lines):
+            # caption line, e.g. "Figure 53-1 (Page 1 of 4)"; the IDM sometimes prints "Figure 49-4 H"
+            m = re.match(r"^Figure\s+(\d{2,3}-\d+ ?[A-Z]?(?:\(\d+\))?)\s*(?:\(\s*Page\s+\d+\s+of\s+\d+\s*\)|\[Rev[^\]]*\]|\(Rev[^)]*\))?$", s)
             if m and m.group(1).startswith(ch + "-"):
-                put("fig:" + m.group(1), i)
+                figcand.setdefault(m.group(1).replace(" ", ""), []).append((len(lines) - 1 - n, i, bool(re.search(r"\(\s*Page\s+1\s+of", s))))
             m = re.match(r"^" + ID_SEC + r"\s{1,}\S", s)
             if m and m.group(1).startswith(ch + "-"):
                 put("sec:" + m.group(1), i)
@@ -81,6 +89,13 @@ for ch, rel in URLS.items():
             m = re.match(r"^Example\s+(\d{2,3}-\d+\.\d+)\b", s)
             if m and m.group(1).startswith(ch + "-"):
                 put("ex:" + m.group(1), i)
+    # a caption sits at the foot of its figure; a mention of the same figure in another figure's notes sits higher.
+    # take the candidate nearest the bottom of its page (within 4 lines), else the first one
+    for fid, cands in figcand.items():
+        first = [c for c in cands if c[2]]            # "(Page 1 of n)" always wins
+        near = [c for c in cands if c[0] <= 4]
+        pick = min(first or near or cands, key=lambda c: c[1])
+        put("fig:" + fid, pick[1])
     # captions on pages with little running text (e.g. rotated tables)
     for i, p in enumerate(doc):
         t = p.get_text()

@@ -51,9 +51,11 @@ IDM.sources = {
         ["13-09", "Apr. 2013"], ["13-11", "May 2013"], ["16-17", "Apr. 2016"], ["17-10", "May 2017"], ["17-17", "Aug. 2017"]
       ],
       latest: "Aug. 2017 (Design Memo 17-17)",
-      pdfDate: "2025-03-14",
-      // in.gov posted a different Chapter 49 PDF on 2026-11-12 (3,521,237 bytes vs 3,498,665 used here); not yet reviewed
-      newerPosted: "2026-11-12"
+      pdfDate: "2026-11-12",
+      // Values were transcribed from the 2025-03-14 PDF. INDOT posted a new PDF on 2026-11-12 with no new Design Memo;
+      // compared 2026-11-29: text changes are editorial (Example 49-2.3 moved, wording and line breaks, "Drun ... use 10"),
+      // Figure 49-2A changed only in note whitespace, and every figure page is pixel-identical (pages shifted by 2).
+      reviewed: "2026-11-29: newer PDF of 2026-11-12 checked; no design values changed"
     },
     "53": {
       title: "Geometric Design Tables (New Construction/Reconstruction)",
