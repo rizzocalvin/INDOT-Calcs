@@ -1,0 +1,6 @@
+# Cloudflare Pages response headers (ignored by other hosts).
+# The site sits behind Cloudflare Access (HNTB sign-in), so keep it out of search engines.
+/*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: same-origin
+  X-Content-Type-Options: nosniff

@@ -1,6 +1,6 @@
 # INDOT IDM Roadway Calculators
 
-A static website of roadway design calculators based on the INDOT **Indiana Design Manual (IDM)**: the 2013 IDM as revised by the Design Memoranda listed on each chapter. It is plain HTML, CSS and JavaScript with no build step and no network dependencies. It runs by opening `index.html` from disk, and can be hosted on GitHub Pages or any internal web server.
+A static website of roadway design calculators based on the INDOT **Indiana Design Manual (IDM)**: the 2013 IDM as revised by the Design Memoranda listed on each chapter. It is plain HTML, CSS and JavaScript with no build step and no network dependencies. It runs by opening `index.html` from disk, and can be hosted on any static web server. The shared copy is on Cloudflare Pages behind an HNTB-only sign-in (see Hosting and sign-in below).
 
 > **Verify before use.** These tools are design aids. Every result must be checked against the current IDM and engineering judgment. They do not replace the design-exception process.
 
@@ -163,7 +163,18 @@ Open `index.html` in a browser. Or serve the folder:
 python -m http.server 8765
 ```
 
-then browse to `http://localhost:8765/`. For GitHub Pages, publish the repository root.
+then browse to `http://localhost:8765/`.
+
+## Hosting and sign-in
+
+The shared copy is hosted on **Cloudflare Pages** at `https://indot-calcs.pages.dev/`, behind **Cloudflare Access**:
+
+- **Deploys:** Cloudflare Pages is connected to this GitHub repository (Git integration). Every push to the production branch (`claude/indot-idm-calc-tools-rbhwqy`) redeploys the site in about a minute. Other branches get preview addresses under `*.indot-calcs.pages.dev`. There is no build command; the output directory is the repository root.
+- **Sign-in:** visitors enter their email and get a one-time code by email (Access "One-time PIN" login). The Access policy allows only addresses ending in `@hntb.com`. A sign-in lasts 24 hours.
+- **Coverage:** the Access application covers both `indot-calcs.pages.dev` and `*.indot-calcs.pages.dev`, so preview and per-deployment addresses are locked too.
+- **Headers:** `_headers` tells search engines not to index the site.
+- **Seats:** the Cloudflare Zero Trust free plan covers 50 users. Each person who signs in uses a seat; remove inactive users under Zero Trust > Users.
+- **The repository itself stays public.** Access protects the hosted link, not the source code.
 
 ## Spot-check results
 
