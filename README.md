@@ -88,6 +88,9 @@ alignment/ cross-section/ intersections/ roadside/ mot/   section index pages an
 tests/spot-checks.js       checks against IDM worked examples and tables
 tests/help-check.js        every input has a help entry; every sketch builds
 tools/build_links.py       regenerates data/links.js from the chapter PDFs
+functions/_middleware.js   Cloudflare Pages Function: Teams message on each person's first visit of the day
+_routes.json               which paths run through the function (static files skip it)
+_headers                   Cloudflare response headers (no search indexing)
 ```
 
 ## Page layout (summary first)
@@ -175,6 +178,7 @@ The shared copy is hosted on **Cloudflare Pages** at `https://indot-calcs.pages.
 - **Headers:** `_headers` tells search engines not to index the site.
 - **Seats:** the Cloudflare Zero Trust free plan covers 50 users. Each person who signs in uses a seat; remove inactive users under Zero Trust > Users.
 - **The repository itself stays public.** Access protects the hosted link, not the source code.
+- **Visit alerts in Teams:** `functions/_middleware.js` (a Cloudflare Pages Function) posts a Teams message with the visitor's email, page and time the first time each person opens a page that day. A cookie (`idm_seen`) stops repeat messages. It needs a secret named `TEAMS_WEBHOOK_URL` under Workers & Pages > indot-calcs > Settings > Variables and secrets, holding the URL of a Teams workflow "Post to a channel when a webhook request is received". Without the secret it sends nothing. Changing the secret takes effect on the next deployment. `_routes.json` keeps the CSS, JS and data files from running through the function.
 - **GitHub Pages is turned off** (repository Settings > Pages > Source: None), so the old `rizzocalvin.github.io/INDOT-Calcs/` link returns 404. Do not turn it back on, or the site will be public again at that address.
 
 ## Spot-check results
