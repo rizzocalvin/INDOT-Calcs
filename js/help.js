@@ -214,7 +214,12 @@
   // ------------------------------------------------------------ rendering
   function root() { return document.body.getAttribute("data-root") || "."; }
   H.pageKey = function () {
-    var parts = location.pathname.replace(/\\/g, "/").split("/").filter(Boolean);
+    // Cloudflare Pages serves /mot/lane-closure.html as /mot/lane-closure, so put the .html back.
+    var path = location.pathname.replace(/\\/g, "/");
+    if (/\/$/.test(path)) path += "index.html";
+    var parts = path.split("/").filter(Boolean);
+    var last = parts.length - 1;
+    if (last >= 0 && parts[last].indexOf(".") < 0) parts[last] += ".html";
     return parts.slice(-2).join("/");
   };
 
