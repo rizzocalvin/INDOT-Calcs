@@ -175,6 +175,7 @@ The shared copy is hosted on **Cloudflare Pages** at `https://indot-calcs.pages.
 - **Headers:** `_headers` tells search engines not to index the site.
 - **Seats:** the Cloudflare Zero Trust free plan covers 50 users. Each person who signs in uses a seat; remove inactive users under Zero Trust > Users.
 - **The repository itself stays public.** Access protects the hosted link, not the source code.
+- **GitHub Pages is turned off** (repository Settings > Pages > Source: None), so the old `rizzocalvin.github.io/INDOT-Calcs/` link returns 404. Do not turn it back on, or the site will be public again at that address.
 
 ## Spot-check results
 
