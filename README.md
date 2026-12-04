@@ -173,7 +173,7 @@ then browse to `http://localhost:8765/`.
 The shared copy is hosted on **Cloudflare Pages** at `https://indot-calcs.pages.dev/`, behind **Cloudflare Access**:
 
 - **Deploys:** Cloudflare Pages is connected to this GitHub repository (Git integration). Every push to the production branch (`claude/indot-idm-calc-tools-rbhwqy`) redeploys the site in about a minute. Other branches get preview addresses under `*.indot-calcs.pages.dev`. There is no build command; the output directory is the repository root.
-- **Sign-in:** visitors enter their email and get a one-time code by email (Access "One-time PIN" login). The Access policy allows only addresses ending in `@hntb.com`. A sign-in lasts 24 hours.
+- **Sign-in:** visitors enter their email and get a one-time code by email (Access "One-time PIN" login). The Access policy allows only addresses ending in `@hntb.com`. A sign-in lasts 1 week (Access application > Session Duration; the policy uses the application's setting).
 - **Coverage:** the Access application covers both `indot-calcs.pages.dev` and `*.indot-calcs.pages.dev`, so preview and per-deployment addresses are locked too.
 - **Headers:** `_headers` tells search engines not to index the site.
 - **Seats:** the Cloudflare Zero Trust free plan covers 50 users. Each person who signs in uses a seat; remove inactive users under Zero Trust > Users.
